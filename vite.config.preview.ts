@@ -19,5 +19,7 @@ export default defineConfig({
   build: {
     // 默认输出到仓库 dist-preview; 部署时用 PREVIEW_OUT_DIR 覆盖
     outDir: process.env.PREVIEW_OUT_DIR ?? resolve(__dirname, "dist-preview"),
+    // outDir 在 root 之外, 不显式开启时 vite 不会清理, 历史产物会一直堆积
+    emptyOutDir: true,
   },
 });
