@@ -13,7 +13,17 @@
 
 ---
 
-[在线演示](https://demo.29dev.cn/antd-import-export/)
+## 安装
+
+```bash
+npm i antd-import-export
+```
+
+React / react-dom / antd / @ant-design/icons 由宿主项目提供（版本见下方「依赖要求」）。
+
+## 在线演示
+
+[antd-import-export demo](https://demo.29dev.cn/antd-import-export/)
 
 ## 依赖要求
 
@@ -23,14 +33,6 @@
 | react-dom         | >=18.2.0 |
 | antd              | >=6.0.0  |
 | @ant-design/icons | >=5.0.0  |
-
-## 安装
-
-```bash
-npm i antd-import-export
-```
-
-React / react-dom / antd / @ant-design/icons 由宿主项目提供（版本见上方「依赖要求」）。
 
 组件内的 `message` / `modal` 使用 antd 的 `App` context，**请把组件放在 `<App>` 内使用**：
 
