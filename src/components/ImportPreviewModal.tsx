@@ -23,7 +23,7 @@ import {
   formatTaskPercent,
   getTaskDisplayPercent,
   getTaskRemainingSeconds,
-  getTaskSuccessCount,
+  getTaskCompletedCount,
   pauseTask,
 } from "../core/task";
 import type { FieldSchema } from "../core/schema";
@@ -75,7 +75,6 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
   };
   const liveTask = useTaskDetail(taskId);
   const { modal } = AntdApp.useApp();
-  // 批次异常自动暂停时弹一次提示; 同一任务同一原因只提示一次
   useEffect(() => {
     return () => {
       if (pauseFeedbackTimerRef.current !== null) {
@@ -93,6 +92,7 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     }
   }, [taskId]);
 
+  // 批次异常自动暂停时弹一次提示; 同一任务同一原因只提示一次
   const exceptionNotifiedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!liveTask) {
@@ -192,7 +192,7 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
   const hasImportStatusFilter = effectiveImportStatusFilter !== "all";
   const hasFilter = hasDataOrKeywordFilter || hasImportStatusFilter;
 
-  // 名称/数据状态筛选与任务进度无关, 不跟随 100ms 的进度刷新反复扫描 2 万行
+  // 搜索/数据状态筛选与任务进度无关, 不跟随 100ms 的进度刷新反复扫描 2 万行
   const filteredByDataRows = useMemo(() => {
     if (!hasDataOrKeywordFilter) {
       return rows;
@@ -274,16 +274,16 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
       );
     }
 
-    const errorsByField = new Map<string, string[]>();
+    const errorsByFieldTitle = new Map<string, string[]>();
     fieldErrors.forEach((item) => {
       const [key, errorMessage] = Object.entries(item)[0] ?? [];
       const fieldTitle = fieldSchemas.find((field) => field.key === key)?.title ?? "错误";
-      const messages = errorsByField.get(fieldTitle) ?? [];
+      const messages = errorsByFieldTitle.get(fieldTitle) ?? [];
       messages.push(errorMessage);
-      errorsByField.set(fieldTitle, messages);
+      errorsByFieldTitle.set(fieldTitle, messages);
     });
 
-    const entries = [...errorsByField.entries()];
+    const entries = [...errorsByFieldTitle.entries()];
     const visibleEntries = entries.slice(0, 3);
     const hiddenCount = entries.length - visibleEntries.length;
 
@@ -315,8 +315,8 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     if (key === "failed") {
       const state = rowState(record);
       const messageCount = state?.message ? state.message.split("\n").length : 0;
-      const errorCount = (state?.fieldErrors?.length ?? 0) + messageCount;
-      const label = errorCount > 0 ? `导入失败(${errorCount})` : meta.label;
+      const errorMessageCount = (state?.fieldErrors?.length ?? 0) + messageCount;
+      const label = errorMessageCount > 0 ? `导入失败(${errorMessageCount})` : meta.label;
       return (
         <Popover trigger="hover" placement="topRight" title="错误信息" content={renderErrorContent(record)}>
           <Tag color={meta.color}>{label}</Tag>
@@ -452,7 +452,7 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
     const isActive = task.status === "running";
     const isPaused = task.status === "paused";
 
-    // 暂停标签至少保留 400ms; 任务已经 paused 时也先显示「暂停中」, 防止按钮瞬间跳变
+    // 暂停反馈至少保留 400ms; 任务已经 paused 时也先显示「暂停中」, 防止按钮瞬间跳变
     if (pauseFeedback && (isActive || isPaused)) {
       return (
         <Flex justify="flex-end" gap={8}>
@@ -523,7 +523,7 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
           <Flex vertical gap={4} style={{ marginBottom: 12 }}>
             <Flex justify="space-between" align="center">
               <Typography.Text type="secondary">
-                已导入 {getTaskSuccessCount(task).toLocaleString()} / 总数 {task.total.toLocaleString()}
+                已导入 {getTaskCompletedCount(task).toLocaleString()} / 总数 {task.total.toLocaleString()}
               </Typography.Text>
               <Flex align="center" gap={8}>
                 {remainingTimeText ? <Typography.Text type="secondary">{remainingTimeText}</Typography.Text> : null}

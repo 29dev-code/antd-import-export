@@ -41,8 +41,11 @@ export function getTaskRemainingSeconds(task: TaskItem) {
   return remainingCount / (processedDelta / elapsedSeconds);
 }
 
-/** 导入任务的完成数只看成功导入的行; 失败/跳过/校验失败都不算完成 */
-export function getTaskSuccessCount(task: TaskItem) {
+/**
+ * 导入任务的完成数只看成功导入的行; 失败/跳过/校验失败都不算完成。
+ * 导出任务没有 successCount, 返回已处理(已导出)行数。
+ */
+export function getTaskCompletedCount(task: TaskItem) {
   if (task.type !== "import") {
     return task.processed;
   }
@@ -56,7 +59,7 @@ function getTaskPercent(task: TaskItem) {
   if (task.total <= 0) {
     return 0;
   }
-  return Math.min(100, (getTaskSuccessCount(task) / task.total) * 100);
+  return Math.min(100, (getTaskCompletedCount(task) / task.total) * 100);
 }
 
 /** 显示用百分比: 未完成时直接截断, 不四舍五入成 100% */

@@ -100,12 +100,12 @@ const fieldSchemas: FieldSchema[] = [
 
 ### default_value 的取值
 
-`default_value` 统一使用字段的**接口值**（和提交给后端的 payload 同类型），不是 Excel 里的展示文案：
+`default_value` 使用字段的**接口值**（和提交给后端的 payload 同类型；number 额外接受 number），不是 Excel 里的展示文案：
 
 | 字段类型 | default_value | 示例 |
 | --- | --- | --- |
 | text | string | `"无"` |
-| number | number | `0` |
+| number | number 或十进制字符串 | `0` / `"0"` |
 | boolean | boolean | `false`（不是 `"否"`） |
 | date / time / datetime | string | `"2026-01-01"` / `"09:00"` / `"2026-01-01 09:00"` |
 | list | string[] | `["A", "B"]` |
@@ -157,14 +157,14 @@ await exportRowsToFile({ title: "供应商", fieldSchemas: dataSchema, rows: sel
 
 | prop | 类型 | 说明 |
 | --- | --- | --- |
-| `title` | `string` | 按钮、模板文件名、任务标题共用 |
+| `title` | `string` | 模板文件名、任务标题、导入预览弹窗标题共用（按钮文案用 `buttonText`） |
 | `fieldSchemas` | `FieldSchema[]` | 字段定义 |
 | `buttonText` | `string` | 导入按钮文案，默认「导入」 |
-| `batchSize` | `number` | 每批提交的行数，默认 20，上限 200（与后端约定）；非法值回落到 20 |
+| `batchSize` | `number` | 每批提交的行数，默认 20，上限 200（与后端约定）；小于 1 或非数字回落到 20，超过 200 按 200 |
 | `importRows` | `(rows) => Promise<Record<string, unknown>[]>` | 一批行提交，返回等长结果；**空对象表示成功** |
 | `beforeImport` | `(rows) => void \| Promise<void>` | 解析完成、打开预览前触发（行只读）；抛错即中止，返回值会被忽略 |
 | `afterImport` | `() => void` | 任务结束（成功/失败/取消）时触发一次，通常用来刷新列表；暂停不触发 |
-| `onModalClose` | `() => void` | 弹窗关闭后触发一次，完成、取消、中途关闭都会触发 |
+| `onModalClose` | `() => void` | 弹窗关闭后触发一次，任务结束（成功/失败/取消）或中途关闭都会触发 |
 
 ### ExportButton
 
@@ -173,10 +173,11 @@ await exportRowsToFile({ title: "供应商", fieldSchemas: dataSchema, rows: sel
 | `title` | `string` | 文件名与任务标题 |
 | `fieldSchemas` | `FieldSchema[]` | 字段定义 |
 | `buttonText` | `string` | 按钮文案，默认「导出」 |
+| `disabled` | `boolean` | 禁用导出按钮 |
 | `exportRows` | `(params) => Promise<{ count, results }>` | 游标分页；**每行必须带数字 `id`，且 results 必须按 `id` 递增** |
 | `beforeExport` | `() => void \| Promise<void>` | 创建任务前触发，可做二次确认或自定义校验；抛错即中止 |
 | `afterExport` | `() => void` | 任务结束（成功/失败/取消）时触发一次 |
-| `onModalClose` | `() => void` | 弹窗关闭后触发一次，无论任务是否结束 |
+| `onModalClose` | `() => void` | 弹窗关闭后触发一次：任务结束（成功/失败/取消）关闭，或任务被外部清空时 |
 
 ### exportRowsToFile
 
@@ -193,15 +194,15 @@ await exportRowsToFile({ title: "供应商", fieldSchemas: dataSchema, rows: sel
 | 返回 | 含义 |
 | --- | --- |
 | `{}` | 该行成功 |
-| `{ "name": ["不能为空"] }` | 该行字段级失败，错误回填到预览表格对应单元格 |
+| `{ "name": ["不能为空"] }` | 该行字段级失败，错误按字段展示在失败行「导入状态」的 Popover 中 |
 | `{ "message": "名称已存在" }`（键不在字段定义里） | 该行整体失败，提示显示「名称已存在」 |
 | `{ "warehouse": ["不存在"] }`（键不在字段定义里） | 同样按整体失败处理，提示显示「不存在」 |
 | 返回条数与请求行数不一致 | 视为接口异常，任务暂停 |
 | 抛出异常（含 HTTP 4xx/5xx、网络异常） | 暂停整个任务，可继续或取消 |
 
-错误体的 key 是否在 `FieldSchema` 中决定错误类型：**key 在字段定义里 → 字段级错误**，回填到预览对应单元格；**key 不在字段定义里 → 整行错误**，直接展示错误文案（不显示 key）。库不依赖 `detail` / `non_field_errors` 等具体后端约定，任何后端在 `importRows` 中转换成这个形状即可。
+错误体的 key 是否在**本次导入的可导入字段**中决定错误类型：**key 在可导入字段里 → 字段级错误**，在失败行「导入状态」的 Popover 中按字段展示；**key 不在这里（含 `importable: false` 的导出专用字段）→ 整行错误**，直接展示错误文案（不显示 key）。返回的错误体不特殊处理 `detail` / `non_field_errors` 等具体后端约定，任何后端在 `importRows` 中转换成这个形状即可；如果 `importRows` 直接抛异常，库会优先用异常响应体里的 `detail` 或首个错误文案作为暂停提示。
 
-导入文件不支持合并单元格：解析时检测到任意合并单元格会**整份拒绝**并提示范围（最多列前 3 处及总处数），请先在 Excel 里取消合并后重新导入。
+导入文件不支持合并单元格：解析时检测到任意合并单元格会**整份拒绝**并提示范围（最多列出前 3 处及总处数），请先在 Excel 里取消合并后重新导入。
 
 导入文件的表头（列名）不允许重复：同一列名出现多次会**整份拒绝**并提示具体列（如 `名称（A 列、C 列）`），无法判断该取哪一列。字段定义中 `importable: false` 的导出专用列（导出表头会标注「(仅导出)」）本身不参与解析，也不参与重复判断；识别依据是字段定义，不是表头文字。
 
@@ -228,7 +229,7 @@ interface ImportRow {
 | 不返回（`void` / `Promise<void>`） | 忽略返回值，继续进入预览 |
 | 抛错 | 中止，预览不打开 |
 
-> TypeScript 下返回其它值会编译报错（旧版「返回 `ImportRow[]`」的写法属于破坏性变更）；JS 调用方返回其它值时返回值会被忽略，并打印一次 `console.warn` 提示。
+> TypeScript 下返回其它值会编译报错（旧版「返回 `ImportRow[]`」的写法属于破坏性变更）；JS 调用方返回其它值时返回值会被忽略，并在每次调用时打印一次 `console.warn` 提示。
 
 ```tsx
 // 中止：不合规就提示用户
@@ -255,7 +256,7 @@ beforeImport={(rows) => {
 | 第一页 | `{}` |
 | 后续页 | `{ cursor_id: 上一页最后一条的 id }` |
 
-`results` 返回空数组即视为没有更多数据，任务结束。
+`results` 返回空数组即视为没有更多数据，任务结束；如果第一页就是空的，则任务失败并提示「没有可导出的数据」。
 
 `results` 必须按 `id` **递增（升序）**返回；包会把本页最后一条 `id` 作为下一页的 `cursor_id`。相邻两页不能重叠（下一页第一条 `id` 必须大于上一页最后一条）；如果下一页的 `id` 没有严格变大（例如接口忽略了 cursor、重复返回同一页），任务会失败并提示检查 `cursor_id` 分页是否生效。
 
@@ -265,8 +266,9 @@ beforeImport={(rows) => {
 
 | 当前状态 | 点「取消」或「暂停」后的行为 |
 | --- | --- |
-| 导出的拉取过程中 | 等当前数据返回后进入「已取消」 |
-| 导入的提交过程中 | 等在途数据导入完成后进入「已取消」或「已暂停」 |
+| 导出的拉取过程中 | 取消：等当前数据返回后进入「已取消」 |
+| 导出生成文件阶段 | 不支持取消（按钮已禁用），任务会正常完成 |
+| 导入的提交过程中 | 取消：等在途批次返回后进入「已取消」；暂停：等在途批次返回后进入「已暂停」，若暂停时已无待导入行且没有失败/待修复行则直接完成 |
 | 导入已暂停 | 取消立即生效 |
 
 ## 后端适配
@@ -277,7 +279,7 @@ beforeImport={(rows) => {
 
 - 入参：一批已校验行的 payload；
 - 返回：与入参**等长**的数组，`{}` 表示该行成功；
-- 错误体 key 在 `FieldSchema` 中 → 字段错误；不在 → 整行错误，展示错误文案。
+- 错误体 key 在本次导入的可导入字段中 → 字段错误；不在 → 整行错误，展示错误文案。
 
 ```ts
 // 任意后端响应 -> 通用错误体
@@ -327,7 +329,7 @@ exportRows: async ({ cursor_id }) => {
 npm install
 npm run dev              # 监听构建
 npm run preview          # 构建后启动示例页
-npm run verify           # 发布门槛: lint + 测试 + 构建 + 示例页类型检查
+npm run verify           # 发布门槛: lint + 测试 + 构建 + 示例页/测试/消费方类型检查
 ```
 
 ## 许可证

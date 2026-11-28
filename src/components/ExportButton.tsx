@@ -21,7 +21,7 @@ export interface ExportButtonProps {
   beforeExport?: () => void | Promise<void>;
   /** 导出任务结束(成功/失败/取消)时回调一次 */
   afterExport?: () => void;
-  /** 弹窗关闭后触发, 无论任务是否结束 */
+  /** 弹窗关闭后触发: 任务结束(成功/失败/取消)关闭, 或任务被外部清空时 */
   onModalClose?: () => void;
 }
 

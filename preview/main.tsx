@@ -60,7 +60,7 @@ function Demo() {
     return { count: suppliers.length, results: suppliers.slice(startIndex, startIndex + 20) };
   };
 
-  /** 逐行返回结果: 空对象表示成功, 字段对象表示该行失败 */
+  /** 逐行返回结果: 空对象表示成功, 非空对象表示该行失败(key 在字段定义里回填字段错误, 否则按整行错误) */
   const importRows = async (rows: Record<string, unknown>[]) => {
     await delay(200);
     const results = rows.map((row) => {

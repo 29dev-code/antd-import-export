@@ -27,7 +27,7 @@ import { importableFields } from "../core/schema";
 import { validateField } from "../core/schema/validate";
 
 /**
- * 暂停时的提示文案: 优先后端返回的 detail / 首个字段错误, 其次按 HTTP 状态分类, 最后用错误自身的 message。
+ * 暂停时的提示文案: 优先后端返回的 detail / 响应体首个错误, 其次按 HTTP 状态分类, 最后用错误自身的 message。
  * 只决定文案, 不影响语义 —— 任何抛出的异常都会暂停整个任务。
  */
 function describeImportError(error: unknown) {
@@ -55,7 +55,7 @@ export interface ImportButtonProps {
   fieldSchemas: FieldSchema[];
   /** 导入按钮文案, 默认「导入」; 模板按钮文案固定 */
   buttonText?: string;
-  /** 每批提交的行数, 默认 20, 范围 1-200 */
+  /** 每批提交的行数: 默认 20; 小于 1/非数字回落到 20, 超过 200 按 200 */
   batchSize?: number;
   /** 提交一批待导入的行, 返回等长的逐行结果; 空对象表示成功 */
   importRows: (rows: Record<string, unknown>[]) => Promise<ImportRowErrorBody[]>;
@@ -66,7 +66,7 @@ export interface ImportButtonProps {
   beforeImport?: (rows: readonly ImportRow[]) => void | Promise<void>;
   /** 导入任务结束(成功/失败/取消)时回调一次; 用 onModalClose 刷新时可以不传 */
   afterImport?: () => void;
-  /** 弹窗关闭后触发, 无论是导入完成、取消还是中途关闭 */
+  /** 弹窗关闭后触发, 任务结束(成功/失败/取消)或中途关闭都会触发 */
   onModalClose?: () => void;
 }
 
@@ -93,9 +93,9 @@ const ImportButton: React.FC<ImportButtonProps> = ({
   const importFieldKeys = useMemo(() => new Set(importSchema.map((field) => field.key)), [importSchema]);
   const openFilePicker = () => fileInputRef.current?.click();
 
-  const showCheckModal = (messages: ImportCheckMessages, title?: string) => {
+  const showCheckModal = (messages: ImportCheckMessages, modalTitle?: string) => {
     modal.warning({
-      title: title ?? (messages.missingTitles.length > 0 ? "文件表头不完整" : "文件检查未通过"),
+      title: modalTitle ?? (messages.missingTitles.length > 0 ? "文件表头不完整" : "文件检查未通过"),
       width: 480,
       content: <ImportCheckContent {...messages} />,
       okCancel: true,
@@ -166,7 +166,7 @@ const ImportButton: React.FC<ImportButtonProps> = ({
       // 打开预览之前先交给调用方判断(只读行); 抛错即中止。返回值会被忽略, 不支持替换/过滤预览数据
       try {
         const ignoredReturn = (await beforeImport?.(parsedRows)) as unknown;
-        // TS 下返回其它值会编译报错; JS 调用方可能仍在返回数组, 这里给一次提示避免过滤逻辑静默失效
+        // TS 下返回其它值会编译报错; JS 调用方可能仍在返回数组, 这里打印一次告警避免过滤逻辑静默失效
         if (ignoredReturn !== undefined) {
           console.warn("beforeImport 的返回值已被忽略: 不支持通过返回值替换/过滤预览数据, 需要中止请抛错");
         }

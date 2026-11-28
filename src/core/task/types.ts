@@ -51,7 +51,7 @@ export interface TaskItem {
   validationFailedCount?: number;
   /** 导出任务正在生成文件/触发下载 */
   finalizing?: boolean;
-  /** 导入任务正在取消, 在途行结束前保持该状态 */
+  /** 任务正在取消(导入/导出), 在途批次或请求结束前保持该状态 */
   canceling?: boolean;
   samples: TaskSample[];
 }
@@ -69,7 +69,7 @@ export interface ExportTaskOptions {
   onFinished?: () => void;
 }
 
-/** 导入行遇到权限/系统错误时立即暂停任务, 不按普通行级失败继续执行 */
+/** 导入批次异常(权限/系统/网络/结果数量不符等)时暂停任务, 不按普通行级失败继续执行 */
 export class ImportPauseError extends Error {
   constructor(message: string) {
     super(message);
@@ -85,7 +85,7 @@ export interface ImportTaskOptions {
   /** 文件里实际存在的列; 更新时未包含的列表示不修改 */
   includedKeys: string[];
   importRows: (rows: ImportRow[]) => Promise<ImportRowResult[]>;
-  /** 每批行数; 批越小请求返回越快, 默认 20 */
+  /** 每批行数; 批越小单次请求越快, 默认 20 */
   batchSize?: number;
   onFinished?: () => void;
 }

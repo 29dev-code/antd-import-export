@@ -6,7 +6,7 @@
 
 | 项 | 要求 |
 | --- | --- |
-| Node / npm | Node 24+、npm 11+ |
+| Node / npm | Node `^22.12.0 \|\| >=24.0.0`（与 `package.json` 的 engines 一致）、npm 11+ |
 | 账号 | 有 `czw96` 的发布权限 |
 | 2FA | 账号开启了发布保护，`npm publish` 需要一次性验证码 |
 | 仓库 | 已推送到 `github.com/Czw96/antd-import-export`，否则 npm 页面上的仓库链接是空的 |
@@ -17,14 +17,16 @@
 npm run verify
 ```
 
-一条命令跑四步，全部通过才能发布：
+一条命令跑六步，全部通过才能发布：
 
 | 步骤 | 内容 |
 | --- | --- |
 | `lint` | ESLint，0 warning 门槛 |
-| `test` | Vitest，纯函数用例 |
+| `test` | Vitest，纯函数与任务状态机用例 |
 | `build` | 构建产物 + 类型声明 |
 | `typecheck:preview` | 用**发布出去的 d.ts** 检查示例页，能同时发现类型定义和示例用法的问题 |
+| `typecheck:test` | 用 `tsconfig.test.json` 检查测试代码 |
+| `typecheck:consumers` | 用 CJS/ESM/bundler 夹具检查发布声明的类型可用性 |
 
 `typecheck:preview` 依赖 `dist`，所以必须放在 `build` 之后。曾经因为示例页不参与类型检查，漏掉过一次 prop 名不匹配导致的白屏。
 
@@ -34,7 +36,7 @@ npm run verify
 npm pack --dry-run
 ```
 
-确认 `dist/index.mjs`、`dist/index.cjs`、`dist/index.d.ts`、README、LICENSE 都在包里。
+确认 `dist/index.mjs`、`dist/index.cjs`、`dist/index.d.ts`、`dist/index.d.cts`、`README.md`、`README_EN.md`、`LICENSE` 都在包里。
 
 ## 2. 定版本号
 
@@ -96,8 +98,8 @@ npm view antd-import-export maintainers
 ```bash
 mkdir -p /tmp/pack-check && cd /tmp/pack-check
 npm init -y
-npm i antd-import-export@1.0.0
-ls node_modules/antd-import-export/dist/    # 应有 index.mjs、index.cjs、index.d.ts
+npm i antd-import-export@<version>
+ls node_modules/antd-import-export/dist/    # 应有 index.mjs、index.cjs、index.d.ts、index.d.cts
 ```
 
 关键判据是产物完整且能正常加载，而不是「装上了」。在真实项目里构建一次，确认：
@@ -109,11 +111,14 @@ ls node_modules/antd-import-export/dist/    # 应有 index.mjs、index.cjs、ind
 ## 5. 示例页部署
 
 ```bash
+# 默认输出到仓库内 dist-preview
 npm run build:preview
+
+# 部署时覆盖输出目录
+PREVIEW_OUT_DIR=/var/www/demo.29dev.cn/antd-import-export npm run build:preview
 ```
 
-产物输出到 `/var/www/demo.29dev.cn/antd-import-export`，线上地址 `https://demo.29dev.cn/antd-import-export/`。
-示例页引用的是 `dist` 而不是 `src`，所以构建前会自动跑一次 `npm run build`。
+线上地址 `https://demo.29dev.cn/antd-import-export/`。示例页引用的是 `dist` 而不是 `src`，所以构建前会自动跑一次 `npm run build`。
 
 ## 6. 不发布时的本地联调
 
@@ -124,7 +129,7 @@ npm run build:preview
 npm run build && npm pack --pack-destination /tmp
 
 # 使用方项目
-npm i /tmp/antd-import-export-1.0.0.tgz
+npm i /tmp/antd-import-export-<version>.tgz
 ```
 
 `npm link` / `file:` 会把包变成符号链接，解析 `react` 时会命中本包 `node_modules` 里的开发依赖，出现两份 React，触发 "Invalid hook call"。tarball 装的是发布内容，不含 devDependencies。
@@ -145,13 +150,18 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 | `E401` / `ENEEDAUTH` | 未登录或 token 过期 | `npm login` 后 `npm whoami` 确认 |
 | `E403` 版本已存在 | 同一版本号不能重复发布 | 升 patch 后重发 |
 | `E403` 无权限 | 账号没有该包的发布权限 | 确认登录的是 `czw96` |
-| `prepublishOnly` 失败 | 构建或类型检查挂了 | 先跑 `npm run verify` |
+| `prepublishOnly` 失败 | `prepublishOnly` 只跑 `npm run build`，构建挂了 | 先跑 `npm run verify` |
 | `notarget a package version that doesn't exist` | 发布成功但本地 npm 元数据还是旧的 | 安装时加 `--prefer-online` |
 | 发布后页面白屏 | 示例页/使用方类型没跟上 | 跑 `npm run typecheck:preview`，用无头浏览器渲染确认 |
 
 ## 8. 版本变更记录
 
 只记对使用方有影响的改动；README 只面向最新版本，不放历史迁移说明。
+
+### 1.0.16
+
+- 文档与注释清理：README（中英）、AGENTS、RELEASING 与实际代码对齐，修正过时/错误说明
+- 内部变量命名整理（如 `getTaskSuccessCount` → `getTaskCompletedCount`），无运行时或公开 API 变化
 
 ### 1.0.15
 
@@ -168,8 +178,8 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 - 修复：Excel 原生时间/日期时间单元格的个位数秒被误判为格式错误（`09:05:05` 不再解析成 `09:05:5`）
 - 导入放宽：`datetime` 允许 1 位小时（`2026-11-22 9:05`），日期时间首尾及内部多余空白会被忽略；只放宽、不收紧
 - 导出统一口径：`Date` 按 UTC、ISO-8601 按字面墙钟；非法字符串不再写成 `Invalid Date`，无法识别的值（如 `2026/11/22`、dayjs 对象、非法 `Date` 对象）按原值输出
-- 移除 `dayjs` 依赖（导入、校验、导出与文件名时间戳统一由内部 `dateTime` 模块处理）
-- 导入不再支持合并单元格：检测到任意合并单元格会整份拒绝并提示范围（最多列前 3 处及总处数）；历史实现会重复解析同一行或抛 TypeError，数据区之外的装饰性合并现在也会被拒绝
+- 移除 `dayjs` 依赖（导入、校验、导出格式化由内部模块处理；文件名时间戳由 `exportFile` 生成）
+- 导入不再支持合并单元格：检测到任意合并单元格会整份拒绝并提示范围（最多列出前 3 处及总处数）；历史实现会重复解析同一行或抛 TypeError，数据区之外的装饰性合并现在也会被拒绝
 - 导入时检测重复表头：同一列名出现多次会整份拒绝并提示具体列（历史实现会静默用后一列覆盖前一列，或对必填字段误报「不能为空」）
 - CJS 消费方的 TypeScript 类型可用：新增 `.d.cts` 声明链与按 import/require 条件区分的 `types`（历史实现 CJS TS 项目报 TS1471/TS1479）；同时修复严格 `node16/nodenext` + `skipLibCheck:false` 下 `.d.ts` 相对导入缺扩展名的 TS2834
 - 导出游标契约明确为 **id 递增（升序）**：`exportRows` 的 `results` 必须按 id 严格升序返回、相邻页不能重叠（下一页第一条 id 必须大于上一页最后一条），否则任务失败；历史实现要求 id 倒序，按旧约定实现的调用方需改为升序
@@ -182,9 +192,9 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 - 导入列匹配改为按完整 `FieldSchema.title`：`importable: false` 的导出专用列由字段属性判定并忽略，不再依赖表头 `(仅导出)` 文字；表头仅包含该文字但未匹配字段的列现在会按未识别列报错（历史会静默忽略）
 - 导入暂停原因改为结构化 `pauseReason`（batch-exception/failures/validation/user-pause），批次异常弹窗不再依赖 `errorMessage` 文案前缀
 - 导入模板不再根据字段 `key` 后缀 `_name`/`_number` 猜测“外键名称/编号”提示（会误伤 `file_name` 等普通字段）；模板只保留类型、分号、默认值等字段属性说明
-- 导入错误体改为按 `FieldSchema` 区分：key 在字段定义中为字段错误，key 不在字段定义中为整行错误（只展示错误文案，不显示英文 key）；删除 DRF 错误文案归一化与 `detail`/`non_field_errors` 特殊处理
+- 导入错误体改为按本次导入的可导入字段区分：key 在可导入字段中为字段错误，key 不在（含 `importable: false` 的导出专用字段）为整行错误（只展示错误文案，不显示英文 key）；删除 DRF 错误文案归一化与 `detail`/`non_field_errors` 特殊处理
 - 导入任务暂停/失败时在预览弹窗展示任务级提示；批次异常自动暂停时任务级提示带上异常原因并弹窗提醒一次（历史只在失败行 Popover 里能看到异常原因，任务级提示未渲染）
-- 移除 `beforeImport` 返回 `ImportRow[]` 的能力：返回值不再替换/重校验预览数据（预览始终展示解析出的全部行），需要中止请抛错；旧实现会静默丢失不可读单元格的错误并用默认值填充。**TypeScript 破坏性变更**：返回数组/其它值的旧 `beforeImport` 会编译报错，需删除返回值或改为抛错；JS 调用方返回值被忽略并打印一次 `console.warn`
+- 移除 `beforeImport` 返回 `ImportRow[]` 的能力：返回值不再替换/重校验预览数据（预览始终展示解析出的全部行），需要中止请抛错；旧实现会静默丢失不可读单元格的错误并用默认值填充。**TypeScript 破坏性变更**：返回数组/其它值的旧 `beforeImport` 会编译报错，需删除返回值或改为抛错；JS 调用方返回值被忽略并在每次调用时打印一次 `console.warn`
 - `number` 校验：整数位改用十进制指数计算，修复 `1e999999999` 这类指数输入触发 `toFixed` 超大分配导致页面 OOM；位数判断语义不变
 - `number` 只接受十进制文本（可带指数，如 `1e3`），拒绝 `0x10` / `0b101` / `0o17` / `1_000` 等 Decimal 也能解析的写法（之前会静默转换成另一个数）
 - 导入模板的 number 列改为文本格式（与导出一致），避免长数字（如订单号）在 Excel 录入时丢精度
@@ -242,7 +252,7 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 
 ### 1.0.12
 
-- `beforeImport` 可以返回 `ImportRow[]`：用它替换预览数据，返回时自动重新校验并重排 `key`（该能力已在未发布版本移除）
+- `beforeImport` 可以返回 `ImportRow[]`：用它替换预览数据，返回时自动重新校验并重排 `key`（该能力已在 1.0.13 移除）
 - 返回空数组提示「没有可导入的数据」，不打开预览
 
 ## 9. 撤回版本

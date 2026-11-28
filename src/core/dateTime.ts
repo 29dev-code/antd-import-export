@@ -31,7 +31,7 @@ const TIME_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
  */
 const ISO_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/** 两位补零: 日期/时间的年月日时分秒在拼文本时都必须补齐 */
+/** 两位补零: 月、日、时、分、秒在拼文本时补齐; 年份另行补到 4 位 */
 export function pad2(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -164,9 +164,9 @@ export function normalizeExportDate(value: unknown): string | null {
     return null;
   }
   const text = value.trim();
-  const canonical = parseDateText(text);
-  if (canonical) {
-    return formatDateParts(canonical);
+  const parsedDate = parseDateText(text);
+  if (parsedDate) {
+    return formatDateParts(parsedDate);
   }
   const iso = partsFromIsoText(text);
   return iso ? formatDateParts(iso.date) : null;
@@ -180,9 +180,9 @@ export function normalizeExportTime(value: unknown): string | null {
   if (typeof value !== "string") {
     return null;
   }
-  const canonical = parseTimeText(value);
-  if (canonical) {
-    return formatTimeParts(canonical);
+  const parsedTime = parseTimeText(value);
+  if (parsedTime) {
+    return formatTimeParts(parsedTime);
   }
   const iso = partsFromIsoText(value.trim());
   return iso?.time ? formatTimeParts(iso.time) : null;
@@ -200,9 +200,9 @@ export function normalizeExportDateTime(value: unknown): string | null {
     return null;
   }
   const text = value.trim();
-  const canonical = parseDateTimeText(text);
-  if (canonical) {
-    return formatDateTimeParts(canonical.date, canonical.time);
+  const parsedDateTime = parseDateTimeText(text);
+  if (parsedDateTime) {
+    return formatDateTimeParts(parsedDateTime.date, parsedDateTime.time);
   }
   const iso = partsFromIsoText(text);
   if (!iso) {

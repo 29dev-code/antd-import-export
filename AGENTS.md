@@ -20,7 +20,7 @@
 - **非目标（不要作为缺陷上报，也不要为此改代码）**：不支持 SSR / Next.js（作者确认，2026-11-27）。组件只保证浏览器端渲染；`useSyncExternalStore` 不提供 `getServerSnapshot`、构建产物不加 `"use client"` 是有意为之。若产品目标变化，先更新本文件再改代码。
 - **非目标**：不提供 `FieldSchema` 运行期校验（`key`/`title` 唯一、属性范围、默认值合法性等由调用方负责；TS 类型已约束大部分）。文件侧的重复表头**会**被解析拒绝，见 §4.2。
 - **使用前提**：组件必须在 antd `<App>` 内使用（`message`/`modal` 来自 `App.useApp()`，作者确认）。不提供 antd 静态方法兜底；缺少 `<App>` 时错误提示路径抛 TypeError 属使用方式错误，**不作为缺陷上报或修复**。
-- **非目标**：导出侧不做 schema 校验/值规范化。`exportRows` 返回的行值必须符合字段契约（boolean 用 `true`/`false`、choice 用 `option_map` 内部值、text 用字符串、number 用合法十进制、date/time 用规范值等）；契约外值的行为不做保证（可能被 truthy/原样输出），**不作为缺陷上报或修复**，属调用方开发错误。
+- **非目标**：导出侧不做 schema 校验：只按字段类型做展示转换（boolean/choice 转文案、date/time 归一化等），不检查值是否合法。`exportRows` 返回的行值必须符合字段契约（boolean 用 `true`/`false`、choice 用 `option_map` 内部值、text 用字符串、number 用合法十进制、date/time 用规范值等）；契约外值的行为不做保证（可能被 truthy/原样输出），**不作为缺陷上报或修复**，属调用方开发错误。
 - **非目标**：分号分隔不做转义。`list` / `multiple_choice` 的值内不允许包含中英文分号（`;`/`；`，作者确认正常业务不会出现）；含分号会被当作分隔符拆成多项，属调用方数据问题，**不作为缺陷上报或修复**。
 - **非目标**：导入单元格边界不处理（作者确认不重要）：纯时间单元格进 `date`/`datetime` 列会按 `1899-12-30` 导入、`Error`/`Boolean` 单元格当文本、Excel 1900 闰年与 date1904 序列号边界、`columnCount` 被格式残留撑大，均**不作为缺陷修复**。
 - **非目标**：请求挂起不做超时/强制结束/弹窗逃生口（作者确认）：取消/暂停会一直等在途请求返回，必要时用户刷新页面；不新增 `requestTimeoutMs` / 强制取消等参数，避免增加复杂度。
@@ -31,7 +31,7 @@
 
 | 命令 | 用途 | 注意 |
 | --- | --- | --- |
-| `npm run verify` | **发布门槛**：lint + test + build + preview 类型检查 | 任何改动完成后必须全绿 |
+| `npm run verify` | **发布门槛**：lint + test + build + preview/test/consumer 类型检查（`typecheck:preview` + `typecheck:test` + `typecheck:consumers`） | 任何改动完成后必须全绿 |
 | `npm test` | Vitest 全量用例 | node 环境，无 jsdom |
 | `npm run lint` / `npm run lint:fix` | ESLint（0 warning 门槛，`no-explicit-any` 为 error） | |
 | `npm run build` | Node 脚本跨平台清理 dist + vite build + tsc 生成 d.ts + 声明后处理 | 会重建 dist（已 gitignore）；最后一步 `scripts/fix-declarations.mjs` 给声明补扩展名并生成 `.d.cts`，不要跳过 |
@@ -62,7 +62,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 
 ### 4.1 日期时间：只允许一个实现
 
-唯一实现是 `src/core/dateTime.ts`。`validate.ts`、`parseSheet.ts`、`worksheet.ts`、`exportFile.ts` **不得再写自己的解析/格式化/补零规则**（历史上三处重复实现，其中一处漏补秒，导致合法 Excel 时间被误判格式错误）。
+唯一实现是 `src/core/dateTime.ts`。`validate.ts` / `parseSheet.ts` / `worksheet.ts` 的字段日期时间解析、校验与导出规范化必须复用它；`exportFile.ts` 只复用 `pad2` 生成文件名时间戳（本地时间），文件名规则与字段值规则分开（历史上三处重复实现，其中一处漏补秒，导致合法 Excel 时间被误判格式错误）。
 
 契约：
 - `date`：严格 `YYYY-MM-DD`（4-2-2），且必须是真实日期（闰年/月末校验）；
@@ -76,13 +76,13 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 
 ### 4.2 校验入口
 
-- `validateField(value, fieldSchema)` 是唯一校验入口；单类型校验器（`validateDateField` 等）是公开 API，必须对**非字符串输入安全返回失败对象**，不能抛异常。
+- `validateField(value, fieldSchema)` 是唯一校验入口；单类型校验器是公开 API，其中 `validateDateField` / `validateTimeField` / `validateDateTimeField` 对**非字符串输入安全返回失败对象**（有测试覆盖）；其余校验器按 TS 签名接收 `string`，不要依赖它们处理其它类型。
 - 导入链路统一走 `validateImportValues(values, fields, includedKeys, mode)`：`parse`（Excel 文本）/ `editor`（预览值）/ `payload`（接口值，失败抛错）。
 - 空单元格 → `default_value`；`default_value` 为 `null`/`undefined` 或未配置才算没有默认值（`""`/`[]`/纯空白也是有效配置）：有默认值（含空默认值）按配置提交、`required` 不报错；没有默认值时 `required` → 「不能为空」、非必填 → payload `null`。
 - 文件里没有的列不进入 `includedKeys` → 不提交（更新语义 = 不修改）。
-- `importRows` 返回的错误体按 key 判定：**key 在字段定义中 → 字段错误**（回填预览单元格）；**key 不在字段定义中 → 整行错误**（直接展示错误文案，不显示英文 key）。不依赖 `detail` / `non_field_errors` 等后端约定，也不按后端错误文案做特殊归一化。
+- `importRows` 返回的错误体按 key 判定：**key 在本次导入的可导入字段中 → 字段错误**（在失败行「导入状态」的 Popover 中按字段展示）；**key 不在其中（含 `importable: false` 的导出专用字段）→ 整行错误**（直接展示错误文案，不显示英文 key）。返回的错误体不依赖 `detail` / `non_field_errors` 等后端约定，也不按后端错误文案做特殊归一化；但 `importRows` 直接抛异常时，`ImportButton.describeImportError` 会优先用异常响应体里的 `detail` 或首个错误文案作为暂停提示。
 - 导入文件不支持合并单元格：`parseWorksheet` 入口检测到任意合并单元格会整份拒绝并提示范围（见 §9 ADR）；`readCellText` 对 `ValueType.Merge` 兜底返回空，避免 TypeError。
-- 导入文件表头（列名）不允许重复：同一非空列名出现多列时整份拒绝并提示列字母（见 §9 ADR），否则会静默用后一列覆盖前一列；空表头列、以及字段定义之外且带 `(仅导出)` 标记的忽略列不参与重复判断。
+- 导入文件表头（列名）不允许重复：同一非空列名出现多列时整份拒绝并提示列字母（见 §9 ADR），否则会静默用后一列覆盖前一列；空表头列、以及命中 `importable: false` 的导出专用列不参与重复判断（识别依据是字段属性，不是表头 `(仅导出)` 文字）。
 - choice 的 `option_map` 方向是「key = 接口内部值(唯一)，value = Excel/界面展示文案(也必须唯一)」（见 §9 ADR），不要写反；文案重复属于调用方配置错误，按对象属性顺序取第一个。
 - 导入列先按 `FieldSchema.title` 匹配完整字段定义；命中 `importable: false` 的列整体忽略（不进 `includedKeys`、不算未知列/重复表头），表头里的「(仅导出)」只是导出提示文字，解析不依赖它。
 
@@ -92,12 +92,12 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 
 ### 4.4 任务引擎不变量
 
-- 暂停/取消**不 abort 已发出的请求**（`importRows`/`exportRows` 不接收 signal）；abort 只用于 `dismissTask` / `resetTasks`；
-- 非行级错误（批次请求抛错，如网络/超时/5xx）时整批标记失败并**自动暂停**，由用户人工继续重试；库不做自动重试/确认弹窗，也无法保证服务端未写入，重复风险由接口幂等或人工核对承担（作者决策，见 §9 ADR）。
-- 批次异常暂停时，任务级 `errorMessage` 带异常原因并在导入弹窗展示，同时弹窗提醒一次（同一次暂停只提示一次，继续后再次异常会重新提示）；普通行级失败仍只在失败行 Popover 展示原因。UI 是否弹窗看结构化 `pauseReason`，不解析 `errorMessage` 文案。
+- 暂停/取消**不中断已发出的接口请求**（`importRows`/`exportRows` 不接收 signal）；导入暂停/取消不 abort 内部 controller；导出取消会 abort 内部 controller，但只在分页阶段生效，进入生成文件阶段后取消请求会被忽略（任务最终完成），也不会中断已发出的 `exportRows`；
+- 非行级错误（批次请求抛错，如网络/超时/5xx）时整批标记失败并**最终暂停**；公开 `ImportButton` 路径会把所有异常包装成 `ImportPauseError`（立即暂停），直接使用内部 runner 时非 `ImportPauseError` 异常先累计，超过阈值才暂停。库不做自动重试/确认弹窗，也无法保证服务端未写入，重复风险由接口幂等或人工核对承担（作者决策，见 §9 ADR）。
+- 批次异常暂停时，任务级 `errorMessage` 带异常原因，并另弹一次 warning（内容为该 `errorMessage`；同一次暂停只提示一次，继续后再次异常会重新提示）；1.0.15 起导入弹窗正文/进度条不再重复展示任务级文案。普通行级失败仍只在失败行 Popover 展示原因。UI 是否弹窗看结构化 `pauseReason`，不解析 `errorMessage` 文案。
 - 每轮 run 有 `runId`，旧 run 的 `finally` 用 runId 判断是否清理，避免误删新一轮的 runtime；
-- UI 进度按 100ms 合批通知；`flush` 定时器在任务终止/移除时清理；
-- `batchSize` 默认 20、上限 200；导入内部并发固定 3（不对外暴露参数）；
+- 导入进度/行状态按 100ms 合批通知；任务终止/移除时把 taskId 从合批队列移除，全局 flush 定时器在 `resetTasks` 时清理，否则到点自行结束；
+- 导入 `batchSize` 默认 20、上限 200；导入内部并发固定 3（不对外暴露参数）；
 - 导出游标必须**严格递增且不重叠**（`results` 页内按 `id` 严格升序；下一页 `firstId > cursor` 且 `lastId > cursor`），否则任务失败，防止死循环/重复导出；
 - `exportRows` 契约固定为数字 `id` + `{ cursor_id }`；非数字/UUID/offset 分页由使用方 adapter 映射成数字游标，不泛化任意游标类型（见 README「后端适配」）。
 - `onFinished` 只在终态（completed/failed/canceled）触发；暂停不是终态，但暂停中的任务被取消时触发；
@@ -139,7 +139,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 11. 检查产物：`grep dayjs dist/index.*`、`exceljs` 仍是运行时 `import("exceljs")`、包体大小、`dist/index.d.ts` 公开导出是否意外变化。
 12. 检查公开 API/类型声明（`src/index.ts` 是否改动、d.ts 是否变化）。
 13. 清理所有 `.tmp-*` 临时目录；`git status` 应只包含预期文件。
-14. 行为变化必须同步更新：README（中英两份）+ `RELEASING.md` 的「未发布」条目。**版本号只在发布前升一次**，不要随手改 `package.json.version`。
+14. 行为变化必须同步更新：README（中英两份）+ `RELEASING.md` 的版本变更记录（未发布改动先写在最上方的新条目，发布时补版本号）。**版本号只在发布前升一次**，不要随手改 `package.json.version`。
 15. 改动较大时，安排一次**独立复审**（另一个 agent/人）：对比 HEAD 与当前行为矩阵、检查未预期变化、验证新测试有效性。
 
 危险操作：
@@ -170,20 +170,20 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 以下来自一次完整审查，按影响排序。改动若与这些区域相关，先确认是否要一起处理，否则绕开、别引入新问题：
 
 - **beforeImport**：已移除“返回 `ImportRow[]` 替换/过滤预览数据”的能力（见 §9 ADR）。现在它只是打开预览前的只读钩子，可用 `throw` 中止，返回值忽略；不要再引入基于返回值的重校验逻辑。
-- **打包/工程化**：无 coverage、无组件测试（作者确认暂不补：需要 jsdom + `@testing-library` 等新依赖和配置，核心逻辑已有 169 条测试，组件靠类型检查+代码复审；未来组件长期维护时再单独立项）；`vite.config.preview.ts` 默认输出仓库内 `dist-preview`（部署时用 `PREVIEW_OUT_DIR` 覆盖）；CI/engines/跨平台 build 已补齐。
+- **打包/工程化**：无 coverage、无组件测试（作者确认暂不补：需要 jsdom + `@testing-library` 等新依赖和配置，核心逻辑已有 166 条测试，组件靠类型检查+代码复审；未来组件长期维护时再单独立项）；`vite.config.preview.ts` 默认输出仓库内 `dist-preview`（部署时用 `PREVIEW_OUT_DIR` 覆盖）；CI/engines/跨平台 build 已补齐。
 
 ## 9. 架构决策记录（ADR）
 
 ### 2026-11-27：日期时间收敛到唯一实现，移除 dayjs
 
-- 新增 `src/core/dateTime.ts`；`validate.ts` / `parseSheet.ts` / `worksheet.ts` / `exportFile.ts` 全部改为复用它。
-- 移除 `dayjs` 依赖（导入/校验/导出/文件名时间戳统一由内部模块处理）。
+- 新增 `src/core/dateTime.ts`；`validate.ts` / `parseSheet.ts` / `worksheet.ts` 复用它做字段日期时间解析/校验/导出规范化，`exportFile.ts` 复用 `pad2` 生成文件名时间戳。
+- 移除 `dayjs` 依赖（导入/校验/导出格式化由内部模块处理；文件名时间戳由 `exportFile` 生成）。
 - 已接受的行为变化：
   1. 修复：Excel 原生时间/日期时间单元格的个位数秒补零（不再误判格式错误）；
   2. 导入放宽（只放宽、不收紧）：`datetime` 允许 1 位小时，日期时间首尾/内部多余空白被忽略，`date/time` 首尾空白被忽略，`date` 接受公元 1–99 年；
   3. 导出口径统一：`Date` 按 UTC、ISO-8601 按字面墙钟，非法字符串不再写 `Invalid Date`，无法识别的值原样输出；
   4. 依赖：移除 dayjs，构建产物中不再引用。
-- 未发布状态见 `RELEASING.md` 的「未发布」条目；发布时补版本号。
+- 版本记录见 `RELEASING.md` 的 1.0.13 条目（该版本已发布）。
 
 ### 2026-11-27：合并单元格导入改为整份拒绝
 
@@ -194,7 +194,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 ### 2026-11-27：移除 beforeImport 返回 ImportRow[] 的能力
 
 - 问题：返回数组会触发 `revalidateImportRows` 有损重算——解析阶段「不可读单元格」的错误（公式错误 / text 字段填了日期）无法从 `values` 反推，会被抹掉并填成 `default_value`；同时会丢弃 `includedKeys` 之外的 values。README 自己推荐的 `rows.filter(...)` 写法就会静默产出错误数据。
-- 决策：该能力移除（按作者决策）。`beforeImport` 现在只在打开预览前触发，入参只读，可 `throw` 中止，返回值直接忽略；预览始终展示解析出的全部行。TS 下返回其它值会编译报错；JS 下返回非 `undefined` 时打印一次 `console.warn`。
+- 决策：该能力移除（按作者决策）。`beforeImport` 现在只在打开预览前触发，入参只读，可 `throw` 中止，返回值直接忽略；预览始终展示解析出的全部行。TS 下返回其它值会编译报错；JS 下返回非 `undefined` 时每次调用打印一次 `console.warn`。
 - 代码：删除 `revalidateImportRows`；`ImportButton` 不再接收/处理返回值；`beforeImport` 类型改为 `(rows: readonly ImportRow[]) => void | Promise<void>`。
 
 ### 2026-11-27：number 校验防 OOM / 十进制词法 / 模板 number 文本格式
@@ -215,7 +215,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 ### 2026-11-27：导入表头重复改为整份拒绝
 
 - 问题：`matchHeaderColumns` 用 `Map<title, field>` 匹配，`validateImportValues` 按列顺序写入 `rowValues[key]`，同名列的后一列会覆盖前一列：第一列数据静默丢失；若后列为空，`required` 字段还会误报「不能为空」。`FieldSchema` 自身重复 `key`/`title` 同属配置错误，但按作者决策**不做运行期校验**（见 §1 非目标），只处理文件侧。
-- 方案：`matchHeaderColumns` 统计每个非空表头的列字母（空表头、字段定义之外且带 `(仅导出)` 标记的忽略列不参与），出现多次即生成 `DuplicateHeader[]`；`parseWorksheet` 将其转为文件级 `headerMessages`（列出前 3 组列名+列字母，超过 3 组提示总组数）并提前返回 `rows: []`，与「缺少必填列」同时出现时一起返回。
+- 方案：`matchHeaderColumns` 统计每个非空表头的列字母（空表头、命中 `importable: false` 的导出专用列不参与；该 ADR 之后于 2026-11-28 改为按字段属性识别，不再依赖表头文字），出现多次即生成 `DuplicateHeader[]`；`parseWorksheet` 将其转为文件级 `headerMessages`（列出前 3 组列名+列字母，超过 3 组提示总组数）并提前返回 `rows: []`，与「缺少必填列」同时出现时一起返回。
 - 行为变化：含重复表头的文件从「静默覆盖/误导报错」变为「整份拒绝并提示具体列」；正常文件、空表头文件行为不变。
 
 ### 2026-11-27：CJS 消费方类型可用（声明后处理 + 按条件 types）
@@ -259,7 +259,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 
 - 作者确认：批次级异常（网络/超时/5xx 等非行级错误）整批标记失败并自动暂停即可，用户可手工点「继续导入」重试；不需要自动重试、确认弹窗或幂等键。
 - 库无法判断服务端是否已写入，重试可能重复的风险由调用方接口幂等、或人工核对承担，不作为缺陷修复。
-- 现有的行级提示（「该批结果未知，重试可能重复」）保留；任务级 `errorMessage` 渲染、暂停超时等仍是 §8 已知问题。
+- 现有的行级提示（「该批结果未知，重试可能重复」）保留；任务级 `errorMessage` 在批次异常时由 warning 展示（1.0.15 起导入弹窗正文不再重复渲染），请求挂起属于 §1/§9 的非目标。
 
 ### 2026-11-27：导入单元格边界不处理（非目标）
 
@@ -315,16 +315,16 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 - 问题 2：导入模板按 `field.key.endsWith("_name")` / `"_number"` 猜“外键名称/编号”并追加提示，`file_name`、`user_name` 等普通字段会被误提示。方案：删除该启发式，模板提示只来自字段类型、校验属性和默认值。
 - 行为：模板不再自动生成外键提示；导入暂停/弹窗逻辑不变，但判断依据改为 `pauseReason`。
 
-### 2026-11-28：导入错误体按 FieldSchema 区分字段/整行错误
+### 2026-11-28：导入错误体按可导入字段区分字段/整行错误
 
 - 问题：`parseImportBatchResult` 之前把 `detail` / `non_field_errors` 当整行错误（DRF 约定），其他后端需要用这些键名；还按 DRF 错误文案做正则归一化，耦合具体后端。
-- 方案：错误体的 key 在 `FieldSchema` 中 → 字段级错误；不在 → 整行错误（直接展示错误文案，不显示 key）。删除 DRF 文案归一化；`detail` 不再特殊处理。
+- 方案：错误体的 key 在本次导入的可导入字段中 → 字段级错误；不在（含 `importable: false` 的导出专用字段）→ 整行错误（直接展示错误文案，不显示 key）。删除 DRF 文案归一化；`detail` 不再特殊处理。
 - 行为：未知 key 从“按字段错误展示”变为“整行错误，直接展示错误文案”；`detail` 也只显示文案。任何后端在 `importRows` 中把响应转换成通用错误体即可。
 
 ## 10. 发布前检查清单（摘要，详见 RELEASING.md）
 
 1. `npm run verify` 全绿；
-2. `npm pack --dry-run` 确认包内容（`dist/index.mjs|cjs|d.ts`、README、LICENSE）；
+2. `npm pack --dry-run` 确认包内容（`dist/index.mjs|cjs|d.ts|d.cts`、`README.md`、`README_EN.md`、`LICENSE`）；
 3. README 中英同步；
-4. 把 `RELEASING.md` 的「未发布」改成对应版本条目并升 `package.json.version`（只在发布前升一次）；
+4. 在 `RELEASING.md` 版本变更记录顶部新增/确认当前版本条目，并升 `package.json.version`（只在发布前升一次）；
 5. 按 `RELEASING.md` 的发布/验证流程执行。

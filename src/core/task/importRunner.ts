@@ -102,7 +102,7 @@ function importErrorMessage(runtime: ImportRuntime) {
   return `${batchExceptionPrefix(runtime)}成功 ${runtime.successCount} 条, 失败 ${runtime.failures.length} 条, 可修正失败行后继续`;
 }
 
-/** 每批提交的行数: 默认 20, 与后端约定上限 200; 非法值回落到默认 */
+/** 每批提交的行数: 默认 20; 小于 1/非数字回落到默认, 超过 200 按 200 */
 function normalizeBatchSize(value: number | undefined) {
   if (value === undefined) {
     return DEFAULT_BATCH_SIZE;
@@ -178,7 +178,7 @@ async function executeImport(taskId: string, runtime: ImportRuntime, controller:
       try {
         const batchRows = batchIndexes.map((index) => runtime.options.rows[index]);
         const results = await runtime.options.importRows(batchRows);
-        // abort 只来自 dismiss/reset（暂停不再 abort）: 任务已被移除, 结果无需写回
+        // 导入的 abort 只来自 dismiss/reset(暂停不 abort): 任务已被移除, 结果无需写回
         if (controller.signal.aborted) {
           return;
         }
@@ -229,7 +229,8 @@ async function executeImport(taskId: string, runtime: ImportRuntime, controller:
           updateImportRowState(taskId, index, { status: "failed", message });
           runtime.runFailureCount += 1;
         });
-        // 权限/系统错误不是行级校验失败, 暂停后续调度。
+        // ImportPauseError(权限/系统/结果数量不符等)不是行级校验失败, 暂停后续调度;
+        // 其他异常按失败行累计, 超过阈值再暂停。
         // 这里不能 abort: 调用方的 importRows 拿不到 signal, abort 不会中断已经发出的请求,
         // 只会让在途批次的结果被丢弃; 这些行会被当成待导入重新提交, 造成重复写入。
         if (isPauseError || runtime.runFailureCount > IMPORT_PAUSE_FAILURE_COUNT) {
@@ -282,7 +283,7 @@ function importPauseReason(runtime: ImportRuntime): ImportPauseReason {
   return "user-pause";
 }
 
-/** 写入终态并通知调用方, 终态只落一次 */
+/** 写入本轮结束状态并通知调用方, 结束状态只落一次 */
 function settleImport(taskId: string, runtime: ImportRuntime, patch: Partial<TaskItem>) {
   const pauseReason = patch.status === "paused" ? importPauseReason(runtime) : undefined;
   updateTask(taskId, { ...importTaskPatch(taskId, runtime), pausing: false, ...patch, pauseReason });
@@ -293,7 +294,7 @@ function settleImport(taskId: string, runtime: ImportRuntime, patch: Partial<Tas
 }
 
 /**
- * 导入结束后的终态判定: 取消 / 暂停 / 完成。
+ * 导入结束后的状态判定: 取消 / 暂停 / 完成。
  * 每轮只会命中其中一条, 顺序就是优先级: 取消 > 暂停 > 有失败行 > 有跳过行 > 完成。
  */
 function finishImportRun(taskId: string, runtime: ImportRuntime, controller: AbortController) {
@@ -351,7 +352,7 @@ function startImportTask(taskId: string, runtime: ImportRuntime) {
   });
 }
 
-/** 新增并立即执行导入任务; 任务内部按配置的并发数逐行执行 */
+/** 新增并立即执行导入任务; 内部固定 3 个并发批次 */
 export function enqueueImport(options: ImportTaskOptions) {
   const id = makeTaskId();
   const rowStates = options.rows.map((row) => ({

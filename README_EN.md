@@ -93,12 +93,12 @@ const fieldSchemas: FieldSchema[] = [
 
 ### `default_value`
 
-`default_value` always uses the field's **API value** (the same type as the payload), never the display label:
+`default_value` uses the field's **API value** (the same type as the payload; number fields also accept a JS number), never the display label:
 
 | type | default_value | example |
 | --- | --- | --- |
 | text | string | `"N/A"` |
-| number | number | `0` |
+| number | number or a decimal string | `0` / `"0"` |
 | boolean | boolean | `false` (not `"No"`) |
 | date / time / datetime | string | `"2026-01-01"` / `"09:00"` / `"2026-01-01 09:00"` |
 | list | string[] | `["A", "B"]` |
@@ -149,14 +149,14 @@ await exportRowsToFile({ title: "Supplier", fieldSchemas, rows: selectedRows });
 
 | prop | type | notes |
 | --- | --- | --- |
-| `title` | `string` | shared by the button, template file name and task title |
+| `title` | `string` | shared by the template file name, task title and import preview modal title (the button label uses `buttonText`) |
 | `fieldSchemas` | `FieldSchema[]` | field definitions |
 | `buttonText` | `string` | import button label, defaults to `导入` |
-| `batchSize` | `number` | rows per batch, defaults to 20, capped at 200 (backend contract); invalid values fall back to 20 |
+| `batchSize` | `number` | rows per batch, defaults to 20, capped at 200 (backend contract); values below 1 or non-numeric fall back to 20, values above 200 are clamped to 200 |
 | `importRows` | `(rows) => Promise<Record<string, unknown>[]>` | submits one batch, returns the same length; **empty object means success** |
 | `beforeImport` | `(rows) => void \| Promise<void>` | runs after parsing and before the preview opens (rows are read-only); throw to abort, return values are ignored |
 | `afterImport` | `() => void` | fires once when the task ends (completed / failed / canceled), not on pause |
-| `onModalClose` | `() => void` | fires once after the modal closes, whatever the outcome |
+| `onModalClose` | `() => void` | fires once after the modal closes, on task end (completed / failed / canceled) or an early close |
 
 ### ExportButton
 
@@ -165,10 +165,11 @@ await exportRowsToFile({ title: "Supplier", fieldSchemas, rows: selectedRows });
 | `title` | `string` | file name and task title |
 | `fieldSchemas` | `FieldSchema[]` | field definitions |
 | `buttonText` | `string` | button label, defaults to `导出` |
+| `disabled` | `boolean` | disables the export button |
 | `exportRows` | `(params) => Promise<{ count, results }>` | cursor paging; **every row needs a numeric `id` and rows must be `id`-ascending** |
 | `beforeExport` | `() => void \| Promise<void>` | runs before the task is created; throw to abort |
 | `afterExport` | `() => void` | fires once when the task ends (completed / failed / canceled) |
-| `onModalClose` | `() => void` | fires once after the modal closes |
+| `onModalClose` | `() => void` | fires once after the modal closes: on task end (completed / failed / canceled) or when the task is cleared externally |
 
 ### exportRowsToFile
 
@@ -185,13 +186,13 @@ await exportRowsToFile({ title: "Supplier", fieldSchemas, rows: selectedRows });
 | Response | Meaning |
 | --- | --- |
 | `{}` | the row succeeded |
-| `{ "name": ["required"] }` | field-level failure, mapped back to the preview cell |
+| `{ "name": ["required"] }` | field-level failure, shown by field in the failed row's "import status" popover |
 | `{ "message": "name already exists" }` (key not in the field schema) | the whole row failed; the message is shown as `name already exists` |
 | `{ "warehouse": ["not found"] }` (key not in the field schema) | also treated as a whole-row failure; the message is shown as `not found` |
 | number of results ≠ number of rows | treated as an API error, task pauses |
 | any thrown error (incl. HTTP 4xx/5xx, network) | pauses the whole task, resumable |
 
-Whether an error body key is in the `FieldSchema` decides the error type: **key in the field schema → field-level error** (mapped back to the preview cell); **key not in the field schema → whole-row error**, showing the raw message only (no key). The package does not rely on `detail` / `non_field_errors` or any other backend convention — any backend can adapt its response to this shape inside `importRows`.
+Whether an error body key is in the **importable fields for this import** decides the error type: **key in the importable fields → field-level error** (shown by field in the failed row's import-status popover); **anything else (including `importable: false` export-only fields) → whole-row error**, showing the raw message only (no key). Returned error bodies are not special-cased for `detail` / `non_field_errors` or any other backend convention — any backend can adapt its response to this shape inside `importRows`. If `importRows` throws instead, the package prefers `detail` or the first error message from the error response body for the pause notice.
 
 Merged cells are not supported: if the file contains any merged cell the whole file is **rejected** with the affected ranges shown (first 3 plus the total count); unmerge the cells and re-import.
 
@@ -220,7 +221,7 @@ interface ImportRow {
 | returns nothing (`void` / `Promise<void>`) | ignored; the preview opens |
 | throws | abort; the preview never opens |
 
-> In TypeScript, returning any other value is a compile error (the old `ImportRow[]` return is a breaking change); in plain JS the return value is ignored and a single `console.warn` is printed.
+> In TypeScript, returning any other value is a compile error (the old `ImportRow[]` return is a breaking change); in plain JS the return value is ignored and a `console.warn` is printed on each such call.
 
 ```tsx
 // abort with a message
@@ -247,7 +248,7 @@ Paging is driven by the package, so `exportRows` only ever receives:
 | first page | `{}` |
 | following pages | `{ cursor_id: id of the last row of the previous page }` |
 
-An empty `results` array ends the task.
+An empty `results` array ends the task; if the first page is already empty, the task fails with `没有可导出的数据`.
 
 `results` must be returned with `id` **ascending**; the package uses the last `id` of the page as the next `cursor_id`. Pages must not overlap (the first `id` of the next page must be greater than the last `id` of the previous page). If the next page's `id` does not strictly increase (e.g. the API ignores the cursor and repeats the same page), the task fails with a hint to check `cursor_id` paging.
 
@@ -257,8 +258,9 @@ Cancel and pause never abort an in-flight request — they take effect once the 
 
 | Current state | What cancel / pause does |
 | --- | --- |
-| export while fetching | enters "canceled" after the current data request completes |
-| import while submitting | enters "canceled" or "paused" after in-flight data finishes importing |
+| export while fetching | cancel: enters "canceled" after the current data request completes |
+| export while generating the file | cancel is not supported (the button is disabled); the task completes normally |
+| import while submitting | cancel: enters "canceled" after in-flight batches finish; pause: enters "paused" afterwards, or completes directly if no rows remain and there are no failures/rows to fix |
 | import already paused | cancel takes effect immediately |
 
 ## Backend adaptation
@@ -269,7 +271,7 @@ The package does not bind to a request library or backend framework. The host ap
 
 - Input: a batch of validated row payloads;
 - Output: an array with the **same length**; `{}` means the row succeeded;
-- Error-body key in the `FieldSchema` → field-level error; key not in the schema → whole-row error (message shown).
+- Error-body key in the importable fields for this import → field-level error; otherwise → whole-row error (message shown).
 
 ```ts
 // any backend response -> generic error body
@@ -319,7 +321,7 @@ If your request library throws errors that are not shaped like `{ status, data }
 npm install
 npm run dev              # watch build
 npm run preview          # build, then start the demo
-npm run verify           # release gate: lint + tests + build + demo type check
+npm run verify           # release gate: lint + tests + build + preview/test/consumer type checks
 ```
 
 ## License

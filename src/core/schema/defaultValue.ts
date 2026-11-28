@@ -12,7 +12,7 @@ interface DefaultTextResult {
 /**
  * 默认值统一使用接口值:
  * - boolean 是 true/false, 展示时才换成 true_label/false_label
- * - choice 是 option_map 的 key(接口内部值), 这里用 key 查成选项文案, 以便复用文本校验
+ * - choice 是 option_map 的 key(接口内部值; 多选为 key 数组), 这里用 key 查成选项文案, 以便复用文本校验
  * - list 是 string[]
  *
  * 返回的 text 可以直接交给 validateField, 由它完成类型校验和规范化.

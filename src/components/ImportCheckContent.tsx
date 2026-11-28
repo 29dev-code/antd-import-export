@@ -6,7 +6,7 @@ const { Text } = Typography;
 export interface ImportCheckMessages {
   /** 没有对上的必填列名 */
   missingTitles: string[];
-  /** 表头级问题: 文件打不开、没有工作表等 */
+  /** 文件级问题: 多个工作表、没有工作表、合并单元格、重复表头等 */
   headerMessages: string[];
 }
 

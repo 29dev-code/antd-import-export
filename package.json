@@ -1,7 +1,7 @@
 {
   "name": "antd-import-export",
   "type": "module",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Schema-driven Excel import and export for Ant Design: template generation, client-side validation, batched submission, row-level error feedback and cursor-based export",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",

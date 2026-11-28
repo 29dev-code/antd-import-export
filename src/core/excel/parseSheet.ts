@@ -69,18 +69,18 @@ function readTextDateError(
   return isDateCell ? "text 字段不支持日期/时间格式的单元格, 请将单元格设为文本格式" : null;
 }
 
-/** 单元格转文本: 空值返回 null, 日期统一成 YYYY-MM-DD, 日期时间带上 HH:mm, 时间带上 HH:mm */
+/** 单元格转文本: 空值返回 null; 日期/时间统一补零为 YYYY-MM-DD、HH:mm[:ss] 或 YYYY-MM-DD HH:mm[:ss] */
 function readCellText(cell: ExcelJS.Cell, fieldType: FieldSchema["type"], valueType: ExcelValueType): string | null {
   const textToNull = (text: string) => (text.trim() === "" ? null : text.trim());
-  const withTime = fieldType === "datetime";
+  const isDateTimeField = fieldType === "datetime";
   const isTimeField = fieldType === "time";
-  const isDateField = fieldType === "date" || withTime || isTimeField;
-  // 时间列的 Date/序列号只取时分秒, 日期部分对用户没有意义
+  const isDateLikeField = fieldType === "date" || isDateTimeField || isTimeField;
+  // 时间列的 Date 值只取时分秒, 日期部分对用户没有意义
   const formatDateLike = (date: Date) => {
     if (isTimeField) {
       return formatTimeFromDate(date);
     }
-    if (withTime) {
+    if (isDateTimeField) {
       return formatDateTimeFromDate(date);
     }
     return formatDateFromDate(date);
@@ -107,8 +107,8 @@ function readCellText(cell: ExcelJS.Cell, fieldType: FieldSchema["type"], valueT
     if (cell.result instanceof Date) {
       return formatDateLike(cell.result);
     }
-    // 日期列里没有日期格式的公式结果/数字, 按 Excel 日期序列号转换
-    if (isDateField && typeof cell.result === "number") {
+    // 日期/时间列里没有日期格式的公式结果/数字, 按 Excel 日期序列号转换
+    if (isDateLikeField && typeof cell.result === "number") {
       const date = excelSerialToDate(cell.result);
       if (date) {
         return formatDateLike(date);
@@ -118,8 +118,8 @@ function readCellText(cell: ExcelJS.Cell, fieldType: FieldSchema["type"], valueT
   }
 
   if (cell.type === valueType.Number) {
-    // 日期列里没有日期格式的数字, 也按 Excel 日期序列号处理
-    if (isDateField && typeof cell.value === "number") {
+    // 日期/时间列里没有日期格式的数字, 也按 Excel 日期序列号处理
+    if (isDateLikeField && typeof cell.value === "number") {
       const date = excelSerialToDate(cell.value);
       if (date) {
         return formatDateLike(date);
@@ -134,18 +134,18 @@ function readCellText(cell: ExcelJS.Cell, fieldType: FieldSchema["type"], valueT
 /** 表头按 fieldSchemas.title 对齐; 未识别的列与重复表头单独返回, 由调用方阻断导入 */
 function matchHeaderColumns(worksheet: ExcelJS.Worksheet, fieldSchemas: FieldSchema[]) {
   const fieldByTitle = new Map(fieldSchemas.map((field) => [field.title, field]));
-  const columns: (FieldSchema | null)[] = [];
+  const fieldsByColumn: (FieldSchema | null)[] = [];
   const unknownColumns: UnknownColumn[] = [];
   const columnsByTitle = new Map<string, string[]>();
 
   for (let colNumber = 1; colNumber <= worksheet.columnCount; colNumber++) {
-    // 列名、空行、填写要求都写在表头同一个单元格的文本里, 解析只取第一行
+    // 列名与填写要求都写在表头同一个单元格的文本里, 解析只取第一行
     const headerText = worksheet.getRow(1).getCell(colNumber).text;
     const title = headerText.split("\n")[0].trim();
     const matchedField = fieldByTitle.get(title) ?? null;
     // 导出专用列(importable: false)按字段属性识别, 不依赖表头里的 (仅导出) 文字
     const field = matchedField && matchedField.importable === false ? null : matchedField;
-    columns[colNumber - 1] = field;
+    fieldsByColumn[colNumber - 1] = field;
 
     // 空表头通常是格式残留(可能把 columnCount 撑得很大), 不取列字母, 也不参与未知列/重复判断
     if (title === "") {
@@ -179,7 +179,7 @@ function matchHeaderColumns(worksheet: ExcelJS.Worksheet, fieldSchemas: FieldSch
     }
   });
 
-  return { columns, unknownColumns, duplicateHeaders };
+  return { fieldsByColumn, unknownColumns, duplicateHeaders };
 }
 
 /** 重复表头的文件级提示: 列出前 3 组列名及列字母 */
@@ -213,8 +213,8 @@ export function parseWorksheet(
     return { headerMessages, missingColumns, formulaMessages, unknownColumns: [], rows, includedKeys: [] };
   }
 
-  const { columns, unknownColumns, duplicateHeaders } = matchHeaderColumns(worksheet, fieldSchemas);
-  const includedFields = columns.filter((field): field is FieldSchema => field !== null);
+  const { fieldsByColumn, unknownColumns, duplicateHeaders } = matchHeaderColumns(worksheet, fieldSchemas);
+  const includedFields = fieldsByColumn.filter((field): field is FieldSchema => field !== null);
   const includedKeys = includedFields.map((field) => field.key);
   const matchedKeys = new Set(includedKeys);
 
@@ -241,7 +241,7 @@ export function parseWorksheet(
 
     const rowValues: Record<string, string | null> = {};
     const cellErrors: Record<string, string> = {};
-    columns.forEach((field, colIndex) => {
+    fieldsByColumn.forEach((field, colIndex) => {
       if (!field) {
         return;
       }
@@ -262,7 +262,7 @@ export function parseWorksheet(
     });
 
     // 公式单元格只有公式、没有缓存结果时无法取值, 明确提示用户用 Excel 打开并保存
-    columns.forEach((field, colIndex) => {
+    fieldsByColumn.forEach((field, colIndex) => {
       if (!field) {
         return;
       }

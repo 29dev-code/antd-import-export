@@ -86,7 +86,7 @@ async function executeExport(taskId: string, runtime: ExportRuntime, controller:
       throw new Error("没有可导出的数据");
     }
 
-    // 生成文件在主线程执行, 取消要等生成结束才生效
+    // 生成文件在主线程执行; 该阶段取消请求会被忽略(cancelTask 直接返回), 任务最终完成
     updateTask(taskId, { finalizing: true });
     await wait(FINALIZING_PAINT_DELAY_MS);
     const blob = await buildExportBlob(runtime.rows, options.fieldSchemas, controller.signal);
@@ -131,7 +131,7 @@ async function executeExport(taskId: string, runtime: ExportRuntime, controller:
   }
 }
 
-/** 导出失败的提示: 非 HTTP 错误直接用异常自带的 message */
+/** 导出失败的提示: HTTP 错误按状态分类, 其他异常优先用自身 message */
 function exportErrorMessage(error: unknown) {
   return describeHttpFailure(error, "导出", "导出失败") ?? (error instanceof Error && error.message ? error.message : "导出失败");
 }

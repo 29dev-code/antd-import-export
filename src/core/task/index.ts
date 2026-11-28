@@ -27,7 +27,7 @@ export {
   formatTaskRemainingSeconds,
   getTaskDisplayPercent,
   getTaskRemainingSeconds,
-  getTaskSuccessCount,
+  getTaskCompletedCount,
 } from "./stats";
 
 /** 取消: 停止任务但保留任务和预览, 由用户关闭/清除 */
@@ -56,7 +56,7 @@ export function cancelTask(taskId: string) {
   }
 
   if (task.type === "export") {
-    // 生成阶段主线程被占满, abort 要等生成结束才生效, 此时忽略取消请求
+    // 生成阶段主线程被 ExcelJS 占满, 无法即时响应取消; 此时直接忽略取消请求, 任务最终完成
     if (task.canceling || task.finalizing) {
       return;
     }

@@ -295,7 +295,8 @@ function validateNonEmptyField(value: string, fieldSchema: FieldSchema): Validat
 }
 
 export function validateField(value: string | null, fieldSchema: FieldSchema): ValidateResult {
-  // 空单元格/空文本统一取接口值默认值; 有默认值就当输入校验一次, 没有才判断 required
+  // 空单元格/空文本统一走默认值: 有可校验的默认文本时按输入校验一次;
+  // 配置了空默认值(""/[]/纯空白)则直接提交, 未配置默认值才判断 required
   const normalizedValue = value !== null && isEmptyValue(value, fieldSchema) ? null : value;
   if (normalizedValue === null) {
     const { text: defaultText, error: defaultError } = resolveDefaultText(fieldSchema);

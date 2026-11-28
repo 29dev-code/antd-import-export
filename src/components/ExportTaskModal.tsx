@@ -8,7 +8,7 @@ import {
   downloadTask,
   formatTaskPercent,
   getTaskDisplayPercent,
-  getTaskSuccessCount,
+  getTaskCompletedCount,
 } from "../core/task";
 import { useTaskDetail } from "../react/useTaskDetail";
 
@@ -133,7 +133,7 @@ const ExportTaskModal: React.FC<ExportTaskModalProps> = ({ taskId, onClose }) =>
           </Flex>
         ) : (
           <Flex justify="flex-end">
-            {/* 生成文件阶段主线程被 ExcelJS 占满, 点击无法即时生效, 只禁用不改文案 */}
+            {/* 生成文件阶段主线程被 ExcelJS 占满, 取消无法即时生效, 因此直接禁用按钮(不改文案) */}
             <Button
               danger={true}
               loading={task.canceling}
@@ -149,7 +149,7 @@ const ExportTaskModal: React.FC<ExportTaskModalProps> = ({ taskId, onClose }) =>
       <Flex vertical gap={12}>
         <Flex justify="space-between" align="center" gap={12}>
           <Typography.Text type="secondary">
-            已导出 {getTaskSuccessCount(task).toLocaleString()} / 总数 {task.total > 0 ? task.total.toLocaleString() : "--"}
+            已导出 {getTaskCompletedCount(task).toLocaleString()} / 总数 {task.total > 0 ? task.total.toLocaleString() : "--"}
           </Typography.Text>
           <Tag color={getExportStatusColor(task)}>{statusText}</Tag>
         </Flex>

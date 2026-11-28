@@ -5,7 +5,7 @@ import type { FieldSchema } from "../schema";
 import { joinMultiValues } from "../schema/multiValue";
 import { optionLabelOf, optionLabels } from "../schema/optionMap";
 
-/** 单格取值: 空值留空; 布尔/单选/多选/列表/时间转成用户可读文本 */
+/** 单格取值: 空值留空; 其余按字段类型转成 Excel 展示值 */
 function cellValue(field: FieldSchema, row: Record<string, unknown>): ExcelJS.CellValue {
   const value = row[field.key];
   if (value === null || value === undefined || value === "") {
@@ -59,7 +59,7 @@ function cellValue(field: FieldSchema, row: Record<string, unknown>): ExcelJS.Ce
   }
 }
 
-/** 文本列设为 Excel 文本格式; numberAsText 时数字列也按文本导出 */
+/** 文本列设为 Excel 文本格式; numberAsText 时数字列也按文本写入(导出与模板共用) */
 function applyTextColumnFormat(worksheet: ExcelJS.Worksheet, fieldSchemas: FieldSchema[], numberAsText = false) {
   fieldSchemas.forEach((field, index) => {
     if (field.type === "text" || (numberAsText && field.type === "number")) {
@@ -70,7 +70,7 @@ function applyTextColumnFormat(worksheet: ExcelJS.Worksheet, fieldSchemas: Field
 
 /** 按 fieldSchemas 写表头与数据行: 列序 = 定义顺序, 不写任何隐藏列 */
 export function writeExportSheet(worksheet: ExcelJS.Worksheet, data: Record<string, unknown>[], fieldSchemas: FieldSchema[]) {
-  // 只读列标记仅导出, 避免用户编辑后重新导入却不知道不会生效
+  // 导出专用列标记“(仅导出)”, 避免用户编辑后重新导入却不知道不会生效
   const headers = fieldSchemas.map((field) => (field.importable === false ? `${field.title}\n(仅导出)` : field.title));
   const headerRow = worksheet.addRow(headers);
   const lineCount = Math.max(1, ...headers.map((header) => header.split("\n").length));
