@@ -96,12 +96,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Czw96/antd-import-export.git"
+    "url": "git+https://github.com/29dev-code/antd-import-export.git"
   },
   "bugs": {
-    "url": "https://github.com/Czw96/antd-import-export/issues"
+    "url": "https://github.com/29dev-code/antd-import-export/issues"
   },
-  "homepage": "https://github.com/Czw96/antd-import-export#readme",
+  "homepage": "https://github.com/29dev-code/antd-import-export#readme",
   "engines": {
     "node": "^22.12.0 || >=24.0.0"
   }
