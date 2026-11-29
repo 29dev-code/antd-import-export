@@ -158,6 +158,10 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 
 只记对使用方有影响的改动；README 只面向最新版本，不放历史迁移说明。
 
+### 1.0.17
+
+- `antd` peer 最低版本从 `>=6.0.0` 提升到 `>=6.3.0`：两个任务弹窗改用 `mask={{ closable: false }}`（`mask.closable` 自 antd 6.3.0 提供），消除 antd 6.3+ 开发环境下 `maskClosable` 的弃用警告；仍使用 antd 6.0–6.2 的项目需先升级 antd
+
 ### 1.0.16
 
 - 文档与注释清理：README（中英）、AGENTS、RELEASING 与实际代码对齐，修正过时/错误说明

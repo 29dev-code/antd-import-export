@@ -20,7 +20,7 @@
 | ----------------- | -------- |
 | react             | >=18.2.0 |
 | react-dom         | >=18.2.0 |
-| antd              | >=6.0.0  |
+| antd              | >=6.3.0  |
 | @ant-design/icons | >=5.0.0  |
 
 ## Installation

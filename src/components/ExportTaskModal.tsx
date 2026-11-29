@@ -115,7 +115,7 @@ const ExportTaskModal: React.FC<ExportTaskModalProps> = ({ taskId, onClose }) =>
     <Modal
       title={task.title}
       open={true}
-      maskClosable={false}
+      mask={{ closable: false }}
       closable={isTerminal}
       keyboard={isTerminal}
       onCancel={() => {

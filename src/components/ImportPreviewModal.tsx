@@ -509,7 +509,7 @@ const ImportPreviewModal: React.FC<ImportPreviewModalProps> = ({
         title={taskId ? `${title}导入` : `${title}导入预览`}
         open={open}
         width="min(1400px, 96vw)"
-        maskClosable={false}
+        mask={{ closable: false }}
         closable={false}
         keyboard={false}
         onCancel={() => {

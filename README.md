@@ -31,7 +31,7 @@ React / react-dom / antd / @ant-design/icons 由宿主项目提供（版本见�
 | ----------------- | -------- |
 | react             | >=18.2.0 |
 | react-dom         | >=18.2.0 |
-| antd              | >=6.0.0  |
+| antd              | >=6.3.0  |
 | @ant-design/icons | >=5.0.0  |
 
 组件内的 `message` / `modal` 使用 antd 的 `App` context，**请把组件放在 `<App>` 内使用**：
