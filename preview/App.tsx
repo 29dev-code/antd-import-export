@@ -98,7 +98,7 @@ export default function App() {
           <a href="https://www.npmjs.com/package/antd-import-export" target="_blank" rel="noreferrer">
             npm
           </a>
-          <a href="https://github.com/Czw96/antd-import-export" target="_blank" rel="noreferrer">
+          <a href="https://github.com/29dev-code/antd-import-export" target="_blank" rel="noreferrer">
             GitHub
           </a>
           <span>MIT</span>

@@ -9,7 +9,7 @@
 | Node / npm | Node `^22.12.0 \|\| >=24.0.0`（与 `package.json` 的 engines 一致）、npm 11+ |
 | 账号 | 有 `czw96` 的发布权限 |
 | 2FA | 账号开启了发布保护，`npm publish` 需要一次性验证码 |
-| 仓库 | 已推送到 `github.com/Czw96/antd-import-export`，否则 npm 页面上的仓库链接是空的 |
+| 仓库 | 已推送到 `github.com/29dev-code/antd-import-export`，否则 npm 页面上的仓库链接是空的 |
 
 ## 1. 发布前检查
 

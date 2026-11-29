@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/antd-import-export"><img src="https://img.shields.io/npm/v/antd-import-export" alt="npm version" /></a>
-  <a href="https://github.com/Czw96/antd-import-export/blob/master/LICENSE"><img src="https://img.shields.io/npm/l/antd-import-export" alt="license" /></a>
+  <a href="https://github.com/29dev-code/antd-import-export/blob/master/LICENSE"><img src="https://img.shields.io/npm/l/antd-import-export" alt="license" /></a>
 </p>
 
 [中文](./README.md) | English
