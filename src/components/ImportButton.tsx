@@ -10,13 +10,7 @@ import ImportPreviewModal from "./ImportPreviewModal";
 import { parseImportBatchResult } from "./importBatchResult";
 import { describeHttpFailure, httpResponseData } from "../core/httpError";
 import { MAX_IMPORT_FILE_SIZE } from "../core/limits";
-import {
-  ImportPauseError,
-  dismissTask,
-  enqueueImport,
-  setImportRowValidation,
-  updateImportRowData,
-} from "../core/task";
+import { ImportPauseError, enqueueImport, setImportRowValidation, updateImportRowData } from "../core/task";
 import type { ImportRowErrorBody } from "../core/types";
 import { downloadImportTemplate, parseImportFile } from "../core/excel/runtime";
 import { toEditorText } from "../core/excel/importEditor";
@@ -112,6 +106,7 @@ const ImportButton: React.FC<ImportButtonProps> = ({
       return;
     }
 
+    // 置空会释放上一个任务的快照与行数据, 再开始解析新文件
     setActiveTaskId(undefined);
     setIncludedKeys([]);
     setParseLoading(true);
@@ -297,12 +292,9 @@ const ImportButton: React.FC<ImportButtonProps> = ({
   };
 
   const handleClosePreview = () => {
-    // 任务结束后才允许关闭, 关闭时释放任务快照和行数据
-    if (activeTaskId) {
-      dismissTask(activeTaskId);
-    }
-    setPreviewOpen(false);
+    // 置空槽位即释放任务快照和行数据; 槽位是任务的唯一持有者, 这里不需要额外清理
     setActiveTaskId(undefined);
+    setPreviewOpen(false);
     setPreviewRows([]);
     setIncludedKeys([]);
     onModalClose?.();

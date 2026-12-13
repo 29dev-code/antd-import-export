@@ -158,6 +158,12 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 
 只记对使用方有影响的改动；README 只面向最新版本，不放历史迁移说明。
 
+### 未发布（版本号发布前再定）
+
+- **breaking**：移除包根导出 `resetTasks`。任务生命周期改为与持有它的组件实例绑定（`src/core/task/slot.ts`）：换 id、置空、组件卸载都会自动释放上一个任务，使用方删掉 `resetTasks()` 调用即可，导入/导出行为不变
+- 修复：不再存在「失去引用」的孤儿任务（原先靠 `resetTasks` 兜底）；同时避免 `resetTasks` 中途清空导致的半重置（任务没了但预览行还在）
+- 内部：`useActiveTask` 改用任务槽位；`ImportButton` / `ExportTaskModal` 不再自己 `dismissTask`，统一由槽位在换 id / 关闭时释放
+
 ### 1.0.17
 
 - `antd` peer 最低版本从 `>=6.0.0` 提升到 `>=6.3.0`：两个任务弹窗改用 `mask={{ closable: false }}`（`mask.closable` 自 antd 6.3.0 提供），消除 antd 6.3+ 开发环境下 `maskClosable` 的弃用警告；仍使用 antd 6.0–6.2 的项目需先升级 antd

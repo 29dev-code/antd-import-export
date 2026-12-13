@@ -26,6 +26,7 @@
 - **非目标**：请求挂起不做超时/强制结束/弹窗逃生口（作者确认）：取消/暂停会一直等在途请求返回，必要时用户刷新页面；不新增 `requestTimeoutMs` / 强制取消等参数，避免增加复杂度。
 - **非目标**：导入预览单元格不做键盘无障碍增强（作者确认）：展示态单元格只能鼠标点击进入编辑，不增加 `tabIndex` / `role` / 键盘触发；如未来有无障碍合规要求再单独立项。
 - **非目标**：不做多语言 / i18n（作者确认）：UI 文案与校验文案固定中文，不提供 locale 参数或消息目录；未来有多语言需求时再单独立项（会涉及校验结果改为错误码/可注入消息、组件文案、文档与测试）。
+- **非目标**：不提供全局任务清理 API（作者确认）：任务生命周期与持有它的组件实例绑定（`src/core/task/slot.ts`），换 id / 卸载即释放；业务方不需要、也不应该调用一个全局函数清空任务。`resetTasks` 仅内部测试使用，不从包根导出。
 
 ## 2. 常用命令
 
@@ -49,7 +50,7 @@
 src/core/dateTime.ts     日期/时间的唯一实现（解析/校验/补零/Excel Date/导出规范化）
 src/core/schema/         字段类型、校验、默认值、多值分隔
 src/core/excel/          ExcelJS 解析（parseSheet）、写出（worksheet）、运行时加载（runtime）、ImportRow
-src/core/task/           任务状态机：importRunner / exportRunner / store / stats
+src/core/task/           任务状态机：importRunner / exportRunner / store / stats / slot（组件持有任务）
 src/core/httpError.ts    HTTP 错误分类与文案
 src/components/          ImportButton / ImportPreviewModal / ExportButton / ExportTaskModal ...
 src/react/               useTaskDetail / useActiveTask / 防抖节流 hooks
@@ -96,7 +97,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 - 非行级错误（批次请求抛错，如网络/超时/5xx）时整批标记失败并**最终暂停**；公开 `ImportButton` 路径会把所有异常包装成 `ImportPauseError`（立即暂停），直接使用内部 runner 时非 `ImportPauseError` 异常先累计，超过阈值才暂停。库不做自动重试/确认弹窗，也无法保证服务端未写入，重复风险由接口幂等或人工核对承担（作者决策，见 §9 ADR）。
 - 批次异常暂停时，任务级 `errorMessage` 带异常原因，并另弹一次 warning（内容为该 `errorMessage`；同一次暂停只提示一次，继续后再次异常会重新提示）；1.0.15 起导入弹窗正文/进度条不再重复展示任务级文案。普通行级失败仍只在失败行 Popover 展示原因。UI 是否弹窗看结构化 `pauseReason`，不解析 `errorMessage` 文案。
 - 每轮 run 有 `runId`，旧 run 的 `finally` 用 runId 判断是否清理，避免误删新一轮的 runtime；
-- 导入进度/行状态按 100ms 合批通知；任务终止/移除时把 taskId 从合批队列移除，全局 flush 定时器在 `resetTasks` 时清理，否则到点自行结束；
+- 导入进度/行状态按 100ms 合批通知；任务终止/移除时把 taskId 从合批队列移除，全局 flush 定时器由内部 `resetTasks`（不对外导出）清理，否则到点自行结束；
 - 导入 `batchSize` 默认 20、上限 200；导入内部并发固定 3（不对外暴露参数）；
 - 导出游标必须**严格递增且不重叠**（`results` 页内按 `id` 严格升序；下一页 `firstId > cursor` 且 `lastId > cursor`），否则任务失败，防止死循环/重复导出；
 - `exportRows` 契约固定为数字 `id` + `{ cursor_id }`；非数字/UUID/offset 分页由使用方 adapter 映射成数字游标，不泛化任意游标类型（见 README「后端适配」）。
@@ -107,7 +108,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 ### 4.5 组件与 hooks
 
 - `useTaskDetail` 用 `useSyncExternalStore` 订阅 store；**项目不支持 SSR，不提供 `getServerSnapshot`（非目标，见 §1）**；
-- `useActiveTask` 在组件卸载时 dismiss 当前任务；它只跟踪**一个**任务 id；
+- `useActiveTask` 是组件对任务的**唯一持有位**（实现见 `src/core/task/slot.ts`）：换 id、置空、组件卸载都会先 `dismissTask` 旧任务，因此不存在「失去引用」的任务；组件层不要绕过它去持有任务 id。**不提供 `resetTasks` 等全局清理 API**（非目标，见 §1）；
 - `message/modal` 来自 `AntdApp.useApp()`；**使用方必须在 `<App>` 内使用组件（使用前提，见 §1）**，不做静态方法兜底；缺少 `<App>` 时错误提示路径会 TypeError，不算缺陷。
 - 组件层不要直接改 store 内部结构，只用 `src/core/task` 暴露的操作函数。
 

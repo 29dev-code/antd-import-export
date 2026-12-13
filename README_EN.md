@@ -145,6 +145,8 @@ import { ExportButton, ImportButton, exportRowsToFile } from "antd-import-export
 await exportRowsToFile({ title: "Supplier", fieldSchemas, rows: selectedRows });
 ```
 
+Task state lives as long as the component instance: closing the modal or unmounting the component releases the corresponding import/export task (row states, failures, exported file). No manual cleanup is needed and there is no global cleanup API.
+
 ### ImportButton
 
 | prop | type | notes |
@@ -310,7 +312,7 @@ If your request library throws errors that are not shaped like `{ status, data }
 ## Public API
 
 - Components: `ImportButton`, `ExportButton`
-- Functions: `exportRowsToFile`, `validateField`, single-type validators (`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`), `resetTasks`
+- Functions: `exportRowsToFile`, `validateField`, single-type validators (`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`)
 - Constants: `MAX_IMPORT_FILE_SIZE`, `MULTI_VALUE_SEPARATOR`
 - Utilities: `importableFields`, `joinMultiValues`, `splitMultiValues`
 - Types: `FieldSchema` and its per-type variants, `ImportRow`, `ImportRowResult`, `ImportRowErrorBody`, `ImportRowFieldError`, `PagedData`, `ExportRowsToFileOptions`, `ImportButtonProps`, `ExportButtonProps`, `ValidateResult`

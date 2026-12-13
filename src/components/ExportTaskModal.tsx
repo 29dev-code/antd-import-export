@@ -4,7 +4,6 @@ import React, { useEffect, useRef } from "react";
 import type { TaskItem } from "../core/task";
 import {
   cancelTask,
-  dismissTask,
   downloadTask,
   formatTaskPercent,
   getTaskDisplayPercent,
@@ -76,7 +75,7 @@ const ExportTaskModal: React.FC<ExportTaskModalProps> = ({ taskId, onClose }) =>
   const task = useTaskDetail(taskId);
   const { message } = AntdApp.useApp();
 
-  // 任务被外部清空(如 resetTasks)时弹窗会直接 return null, 不会触发 onCancel;
+  // 任务被持有者释放(组件卸载/槽位换 id)时弹窗会直接 return null, 不会触发 onCancel;
   // 通知父组件清掉 taskId, 避免按钮因 taskId 残留而被永久禁用。
   // 用 ref 守卫, 防止 StrictMode 下挂载 effect 执行两次导致 onModalClose 被调两次。
   const notifiedMissingRef = useRef(false);
@@ -99,7 +98,7 @@ const ExportTaskModal: React.FC<ExportTaskModalProps> = ({ taskId, onClose }) =>
   const percent = getTaskDisplayPercent(task);
 
   const handleClose = () => {
-    dismissTask(task.id);
+    // 只通知持有者收起弹窗; 任务由持有者的槽位统一释放, 这里不重复 dismiss
     onClose();
   };
 

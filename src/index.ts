@@ -38,5 +38,3 @@ export type { ExportButtonProps } from "./components/ExportButton";
 export { default as ExportButton } from "./components/ExportButton";
 export type { ImportButtonProps } from "./components/ImportButton";
 export { default as ImportButton } from "./components/ImportButton";
-
-export { resetTasks } from "./core/task";

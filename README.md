@@ -155,6 +155,8 @@ import { ExportButton, ImportButton, exportRowsToFile } from "antd-import-export
 await exportRowsToFile({ title: "供应商", fieldSchemas: dataSchema, rows: selectedRows });
 ```
 
+任务状态和组件实例同生命周期：关闭弹窗或组件卸载时，对应的导入/导出任务（行状态、失败快照、导出文件）会被释放，不需要手动清理，也没有全局清理接口。
+
 ### ImportButton
 
 | prop | 类型 | 说明 |
@@ -320,7 +322,7 @@ exportRows: async ({ cursor_id }) => {
 ## 公开 API
 
 - 组件：`ImportButton`、`ExportButton`
-- 函数：`exportRowsToFile`、`validateField`、单类型校验器（`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`）、`resetTasks`
+- 函数：`exportRowsToFile`、`validateField`、单类型校验器（`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`）
 - 常量：`MAX_IMPORT_FILE_SIZE`、`MULTI_VALUE_SEPARATOR`
 - 工具：`importableFields`、`joinMultiValues`、`splitMultiValues`
 - 类型：`FieldSchema` 及各类型字段定义、`ImportRow`、`ImportRowResult`、`ImportRowErrorBody`、`ImportRowFieldError`、`PagedData`、`ExportRowsToFileOptions`、`ImportButtonProps`、`ExportButtonProps`、`ValidateResult`
