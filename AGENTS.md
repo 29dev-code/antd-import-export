@@ -115,6 +115,7 @@ preview/                 示例页（引用 dist，用于 demo 部署）
 ### 4.6 公开 API
 
 - `src/index.ts` 是唯一的 public surface。新增/删除/改签名 = API 变更，需要更新 README 并考虑 semver；
+- **公开面已收口**：只导出 `ImportButton` / `ExportButton` / `exportRowsToFile` / `validateField` 与类型。单类型校验器、多值分隔、`importableFields`、`MAX_IMPORT_FILE_SIZE`、任务清理等能力留在 `core/` 内部，**不要随手从根导出**；确需新增导出时先问作者，并同步 README（中英）；
 - 内部模块（`core/task/*` 等）不要随意从根导出；
 - 公开 API 改动要同时评估 ESM/CJS 两种消费形态。
 

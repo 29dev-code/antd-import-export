@@ -200,7 +200,7 @@ Merged cells are not supported: if the file contains any merged cell the whole f
 
 Duplicate header names are not supported: if the same header appears in multiple columns the whole file is **rejected** with the affected columns shown (e.g. `Name (A, C)`); the package cannot tell which column to use. Export-only columns are identified by their field definition (`importable: false`), not by the `(仅导出)` marker text; they are ignored and do not participate in duplicate detection.
 
-A single import file is limited to **20MB** (public constant `MAX_IMPORT_FILE_SIZE`); larger files are rejected up front. The package does not limit the number of rows — the 20,000-row check in the example is a business rule of the host app.
+A single import file is limited to **20MB**; larger files are rejected up front. The package does not limit the number of rows — the 20,000-row check in the example is a business rule of the host app.
 
 ### What `beforeImport` receives
 
@@ -312,10 +312,10 @@ If your request library throws errors that are not shaped like `{ status, data }
 ## Public API
 
 - Components: `ImportButton`, `ExportButton`
-- Functions: `exportRowsToFile`, `validateField`, single-type validators (`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`)
-- Constants: `MAX_IMPORT_FILE_SIZE`, `MULTI_VALUE_SEPARATOR`
-- Utilities: `importableFields`, `joinMultiValues`, `splitMultiValues`
+- Functions: `exportRowsToFile` (export rows already in memory), `validateField` (validate one value against a field schema)
 - Types: `FieldSchema` and its per-type variants, `ImportRow`, `ImportRowResult`, `ImportRowErrorBody`, `ImportRowFieldError`, `PagedData`, `ExportRowsToFileOptions`, `ImportButtonProps`, `ExportButtonProps`, `ValidateResult`
+
+Everything else (single-type validators, multi-value separators, importable-column filtering, file size limit) is an internal implementation detail and is not exported from the package root; for a custom UI, use `validateField` to keep the same validation rules.
 
 ## Development
 

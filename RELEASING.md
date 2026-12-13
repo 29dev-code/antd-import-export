@@ -160,6 +160,7 @@ cp -R /path/to/antd-import-export/dist node_modules/antd-import-export/dist
 
 ### 未发布（版本号发布前再定）
 
+- **breaking**：公开面收口为「2 组件 + 2 函数 + 类型」：只导出 `ImportButton` / `ExportButton` / `exportRowsToFile` / `validateField` 与类型；移除 9 个单类型校验器（`validateTextField` 等）、`importableFields`、`joinMultiValues` / `splitMultiValues`、`MULTI_VALUE_SEPARATOR`、`MAX_IMPORT_FILE_SIZE`。自定义界面用 `validateField` 保持同一套校验规则；多值仍按 README 的分号分隔约定处理
 - **breaking**：移除包根导出 `resetTasks`。任务生命周期改为与持有它的组件实例绑定（`src/core/task/slot.ts`）：换 id、置空、组件卸载都会自动释放上一个任务，使用方删掉 `resetTasks()` 调用即可，导入/导出行为不变
 - 修复：不再存在「失去引用」的孤儿任务（原先靠 `resetTasks` 兜底）；同时避免 `resetTasks` 中途清空导致的半重置（任务没了但预览行还在）
 - 内部：`useActiveTask` 改用任务槽位；`ImportButton` / `ExportTaskModal` 不再自己 `dismissTask`，统一由槽位在换 id / 关闭时释放

@@ -210,7 +210,7 @@ await exportRowsToFile({ title: "供应商", fieldSchemas: dataSchema, rows: sel
 
 导入文件的表头（列名）不允许重复：同一列名出现多次会**整份拒绝**并提示具体列（如 `名称（A 列、C 列）`），无法判断该取哪一列。字段定义中 `importable: false` 的导出专用列（导出表头会标注「(仅导出)」）本身不参与解析，也不参与重复判断；识别依据是字段定义，不是表头文字。
 
-单个导入文件大小上限为 **20MB**（公开常量 `MAX_IMPORT_FILE_SIZE`），超限文件会被直接拦截；库不限制导入行数，示例代码里的 20,000 条是使用方自己的业务校验。
+单个导入文件大小上限为 **20MB**（超限文件会被直接拦截）；库不限制导入行数，示例代码里的 20,000 条是使用方自己的业务校验。
 
 ### beforeImport 拿到什么
 
@@ -322,10 +322,10 @@ exportRows: async ({ cursor_id }) => {
 ## 公开 API
 
 - 组件：`ImportButton`、`ExportButton`
-- 函数：`exportRowsToFile`、`validateField`、单类型校验器（`validateTextField` / `validateNumberField` / `validateBooleanField` / `validateDateField` / `validateTimeField` / `validateDateTimeField` / `validateListField` / `validateSingleChoiceField` / `validateMultipleChoiceField`）
-- 常量：`MAX_IMPORT_FILE_SIZE`、`MULTI_VALUE_SEPARATOR`
-- 工具：`importableFields`、`joinMultiValues`、`splitMultiValues`
+- 函数：`exportRowsToFile`（导出内存中的行）、`validateField`（按字段定义校验单个值）
 - 类型：`FieldSchema` 及各类型字段定义、`ImportRow`、`ImportRowResult`、`ImportRowErrorBody`、`ImportRowFieldError`、`PagedData`、`ExportRowsToFileOptions`、`ImportButtonProps`、`ExportButtonProps`、`ValidateResult`
+
+其余能力（单类型校验器、多值分隔、导入列过滤、文件大小上限等）都是组件内部实现，不从包根导出；需要自定义界面时用 `validateField` 保持同一套校验规则。
 
 ## 本地开发
 
